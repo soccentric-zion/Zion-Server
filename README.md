@@ -43,7 +43,7 @@ No PostgreSQL stack, authenticated API, dashboard client, embedded stream, OTA a
 ## Detailed Reference
 
 The retained server guide below contains the repository's extended architecture, setup, API, configuration, and runtime notes.
-# Zion Server The **Zion Server** is the central orchestration and data-collection backend for the Zion IV&V (Independent Validation & Verification) tool suite. It exposes: - A **gRPC service** (`HalService`) for the embedded HAL Client App to submit test results and receive streaming commands.
+# Zion Server The **Zion Server** is the central orchestration and data-collection backend for the Zion IV&V (Independent Validation & Verification) tool suite. It exposes: - A **gRPC service** (`acadia.stream.ClientService`) on which the board's Client receives runs and returns results and logs.
 - A **REST/HTTP API** (`/api/v1`) for the Web UI and external tooling.
 - A **PostgreSQL** backend with versioned migrations.
 - **OTA firmware upgrade** orchestration.
@@ -63,7 +63,7 @@ make build          # Docker x86 build
 1. Install the "Dev Containers" extension
 2. Press `F1` → "Dev Containers: Reopen in Container"
 3. Wait for build (first time takes ~10 min) Everything is configured automatically! See [docker/README.md](docker/README.md) for detailed Docker documentation. --- ## Architecture Overview ```
-HAL Client (embedded) ──gRPC (port 9090)──► HalServiceImpl │
+Zion-Client (board) ──gRPC (port 50051)──► ClientServiceImpl │
 Web UI/ REST clients ──HTTP (port 8080)──► Drogon REST API │ ┌──────────┴──────────┐ │ Service Layer │ │ RunService │ │ LogService │ │ AuthService │ │ OtaService ... │ └──────────┬──────────┘ │ ┌──────────┴──────────┐ │ Repository Layer │ │ (Drogon ORM/ PG) │ └──────────┬──────────┘ │ PostgreSQL 15+
 ``` --- ## Prerequisites (Native Build) **Note:** Using Docker (see Quick Start above) avoids all manual dependency installation. For native builds without Docker: | Tool | Version |
 |------|---------|
@@ -90,7 +90,7 @@ ctest --test-dir build/test --output-on-failure # ASan
 cmake --build build/asan
 ``` --- ## Configuration All configuration is via environment variables. See `.env.example` for the full list. | Variable | Default | Description |
 |----------|---------|-------------|
-| `ZION_GRPC_LISTEN` | `0.0.0.0:9090` | gRPC bind address |
+| `ZION_GRPC_LISTEN` | `0.0.0.0:50051` | gRPC bind address |
 | `ZION_HTTP_LISTEN` | `0.0.0.0:8080` | HTTP bind address |
 | `ZION_DB_HOST` | `localhost` | PostgreSQL host |
 | `ZION_DB_NAME` | `zion` | Database name |

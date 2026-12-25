@@ -38,7 +38,7 @@ find_program(GRPC_CPP_PLUGIN NAMES grpc_cpp_plugin REQUIRED) # Normalize to abso
 get_filename_component(PROTO_SRC_DIR "${CMAKE_SOURCE_DIR}/../Zion-HAL/protos" ABSOLUTE
 )
 set(PROTO_GEN_DIR "${CMAKE_BINARY_DIR}/generated/proto")
-file(MAKE_DIRECTORY "${PROTO_GEN_DIR}") # Only compile the two protos needed in the server.
+file(MAKE_DIRECTORY "${PROTO_GEN_DIR}") # Only compile the protos needed in the server.
 # Module-specific protos are sent as google.protobuf.Any and don't need
 # to be compiled into this binary.
 set(PROTO_SRCS "")
@@ -49,16 +49,7 @@ set(COMMON_H "${PROTO_GEN_DIR}/common.pb.h")
 add_custom_command(OUTPUT "${COMMON_CC}" "${COMMON_H}" COMMAND "${PROTOC_EXE}" --proto_path=${PROTO_SRC_DIR} --proto_path=/usr/include --cpp_out=${PROTO_GEN_DIR} ${COMMON_PROTO} DEPENDS "${COMMON_PROTO}" COMMENT "Generating protobuf C++ from common.proto" VERBATIM
 )
 list(APPEND PROTO_SRCS "${COMMON_CC}")
-list(APPEND PROTO_HDRS "${COMMON_H}") # --- hal_service.proto (protobuf + gRPC stubs) ---
-set(HAL_PROTO "${PROTO_SRC_DIR}/hal_service.proto")
-set(HAL_PB_CC "${PROTO_GEN_DIR}/hal_service.pb.cc")
-set(HAL_PB_H "${PROTO_GEN_DIR}/hal_service.pb.h")
-set(HAL_GRPC_CC "${PROTO_GEN_DIR}/hal_service.grpc.pb.cc")
-set(HAL_GRPC_H "${PROTO_GEN_DIR}/hal_service.grpc.pb.h")
-add_custom_command(OUTPUT "${HAL_PB_CC}" "${HAL_PB_H}" "${HAL_GRPC_CC}" "${HAL_GRPC_H}" COMMAND "${PROTOC_EXE}" --proto_path=${PROTO_SRC_DIR} --proto_path=/usr/include --cpp_out=${PROTO_GEN_DIR} --grpc_out=${PROTO_GEN_DIR} --plugin=protoc-gen-grpc=${GRPC_CPP_PLUGIN} ${HAL_PROTO} DEPENDS "${HAL_PROTO}" "${COMMON_PROTO}" COMMENT "Generating protobuf+gRPC C++ from hal_service.proto" VERBATIM
-)
-list(APPEND PROTO_SRCS "${HAL_PB_CC}" "${HAL_GRPC_CC}")
-list(APPEND PROTO_HDRS "${HAL_PB_H}" "${HAL_GRPC_H}") # --- client_service.proto (protobuf + gRPC stubs) ---
+list(APPEND PROTO_HDRS "${COMMON_H}") # --- client_service.proto (protobuf + gRPC stubs) ---
 # The on-target Client App connects to the Server via this bidi-streaming service.
 # It sends TestResultBatch (with hal.common.TestResult payloads) and receives run commands.
 set(CLIENT_PROTO "${PROTO_SRC_DIR}/client_service.proto")

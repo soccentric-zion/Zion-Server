@@ -74,24 +74,6 @@ bool RunService::ingest_batch(const std::string& run_id, const std::string& modu
     return true;
 }
 
-Result RunService::ingest_test_result(const hal::common::TestResult& tr,
-                                       const std::string& run_id,
-                                       const std::string& module_version,
-                                       const std::string& mode) {
-    // Guard: reject UNSPECIFIED status — the Client should never produce this.
-    if (tr.output().status() == hal::common::TEST_STATUS_UNSPECIFIED) {
-        throw ValidationError("TestResult.output.status must not be UNSPECIFIED");
-    }
-
-    auto saved = result_repo_.insert(to_row(tr, run_id, module_version, mode));
-
-    spdlog::debug("run: ingested result run_id={} module_id={} test_id={} status={}",
-                  run_id, saved.module_id, saved.test_id, saved.status);
-
-    broadcast_result(run_id, saved);
-    return saved;
-}
-
 // static
 bool RunService::is_terminal_failure(int16_t status, int16_t severity) {
     // FAIL=2, ERROR=3, TIMEOUT=4 with ERROR=3 or CRITICAL=4 severity.

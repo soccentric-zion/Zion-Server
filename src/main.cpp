@@ -21,7 +21,6 @@
 #include "services/AnomalyService.h"
 #include "services/CompareService.h"
 
-#include "grpc_server/HalServiceImpl.h"
 #include "grpc_server/ClientServiceImpl.h"
 #include "grpc_server/GrpcServerRunner.h"
 
@@ -139,9 +138,8 @@ int main() {
     retention.start();
 
     // --- gRPC Server (in background thread) ---
-    zion::grpc::HalServiceImpl    hal_service{run_svc, log_svc, mod_svc, settings};
     zion::grpc::ClientServiceImpl client_service{log_svc, board_svc};
-    zion::grpc::GrpcServerRunner  grpc_runner{hal_service, client_service, settings.network};
+    zion::grpc::GrpcServerRunner  grpc_runner{client_service, settings.network};
 
     std::thread grpc_thread([&] {
         try {

@@ -37,22 +37,18 @@ public:
     // Transition the run to 'running'.
     void mark_running(const std::string& run_id);
 
-    // Persist a result that has already been converted to the DB struct.
-    // This path is kept for backward compatibility with legacy call sites.
-    Result ingest_result(const Result& r);
 
     // Primary ingest path: persist a TestResult proto received from the Client.
     // Converts the proto to a Result struct, inserts (with subtests), returns saved row.
     // Validates status != UNSPECIFIED; throws ValidationError if unspecified.
+    // Stores one result and tells the viewers.
+    Result ingest_result(const Result& r);
+
     // Stores one batch of the board's results, once. False if it already was.
     bool ingest_batch(const std::string& run_id, const std::string& module_id,
                       int64_t batch_seq, const std::string& mode,
                       const std::vector<hal::common::TestResult>& results);
 
-    Result ingest_test_result(const hal::common::TestResult& tr,
-                              const std::string& run_id,
-                              const std::string& module_version,
-                              const std::string& mode);
 
     // Returns true if the (status, severity) pair qualifies as a terminal failure
     // that should trigger a "test.failure" notification.
