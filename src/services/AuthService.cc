@@ -9,6 +9,11 @@
 
 namespace zion {
 
+namespace {
+constexpr int kLoginHours = 12;
+constexpr std::size_t kMinPassword = 8;
+}  // namespace
+
 AuthService::AuthService(const AuthSettings& cfg) : cfg_(cfg) {}
 
 std::optional<LoginResult> AuthService::login(const std::string& username,
@@ -29,19 +34,19 @@ std::optional<LoginResult> AuthService::login(const std::string& username,
         return std::nullopt;
     }
 
-    // Generate a session token (random hex, stored in signed cookie by the HTTP layer)
-    std::string token = util::random_token(32);
+    const std::string token = util::random_token(32);
+    const auto session =
+        token_repo_.create_login(user_opt->id, util::sha256_hex(token), kLoginHours);
     audit_repo_.log(user_opt->id, "auth.login", "user", user_opt->id,
                     R"({"ip":")" + remote_ip + "\"}");
     spdlog::info("auth: login ok username={}", username);
-    return LoginResult{*user_opt, token};
+    return LoginResult{*user_opt, token, session.expires_at};
 }
 
-std::optional<std::string> AuthService::validate_session(const std::string& /*token*/) {
-    // NOTE: Session token validation is handled at the HTTP filter layer using
-    // Drogon's session mechanism.  This method is a hook for custom session
-    // stores; in the default configuration it is not used.
-    return std::nullopt;
+void AuthService::logout(const std::string& token) {
+    if (auto found = token_repo_.find_by_hash(util::sha256_hex(token))) {
+        token_repo_.revoke(found->id);
+    }
 }
 
 std::pair<ApiToken, std::string> AuthService::create_api_token(
@@ -65,7 +70,11 @@ std::optional<std::string> AuthService::authenticate_token(
 
 void AuthService::change_password(const std::string& user_id,
                                    const std::string& old_password,
-                                   const std::string& new_password) {
+                                   const std::string& new_password,
+                                   const std::string& current_token) {
+    if (new_password.size() < kMinPassword) {
+        throw ValidationError("the new password needs at least 8 characters");
+    }
     auto user_opt = user_repo_.find_by_id(user_id);
     if (!user_opt) throw AuthError("user not found");
 
@@ -76,12 +85,13 @@ void AuthService::change_password(const std::string& user_id,
     util::Argon2Params p{cfg_.argon2_mem_kib, cfg_.argon2_iter, cfg_.argon2_parallel};
     std::string new_hash = util::argon2id_hash(new_password, p);
     user_repo_.update_password(user_id, new_hash);
+    token_repo_.revoke_logins(user_id, util::sha256_hex(current_token));
     audit_repo_.log(user_id, "auth.password_changed", "user", user_id, "{}");
 }
 
 void AuthService::create_first_admin(const std::string& password) {
     if (user_repo_.any()) return;
-    if (password.size() < 8) {
+    if (password.size() < kMinPassword) {
         throw std::runtime_error(
             "set ZION_ADMIN_PASSWORD (at least 8 characters) to create the admin account");
     }

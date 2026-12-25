@@ -12,7 +12,8 @@ namespace zion {
 
 struct LoginResult {
     User        user;
-    std::string session_token;  // opaque random token stored in signed cookie
+    std::string token;       // send as "Authorization: Bearer <token>"
+    std::string expires_at;
 };
 
 class AuthService {
@@ -24,9 +25,6 @@ public:
                                      const std::string& password,
                                      const std::string& remote_ip);
 
-    // Validate a session token. Returns user_id on success.
-    std::optional<std::string> validate_session(const std::string& token);
-
     // Create a new API token.  Returns {id, plaintext_token}.
     std::pair<ApiToken, std::string> create_api_token(const std::string& user_id,
                                                        const std::string& name);
@@ -34,10 +32,15 @@ public:
     // Authenticate via API token. Returns user_id on success.
     std::optional<std::string> authenticate_token(const std::string& plaintext_token);
 
-    // Change password.  Throws AuthError if old_password is wrong.
+    // Ends a login: the token stops working.
+    void logout(const std::string& token);
+
+    // Change password and end the user's other logins. Throws AuthError if
+    // old_password is wrong, ValidationError if the new one is too short.
     void change_password(const std::string& user_id,
                          const std::string& old_password,
-                         const std::string& new_password);
+                         const std::string& new_password,
+                         const std::string& current_token);
 
     // On a database without users, creates "admin" with this password. Throws
     // std::runtime_error if the password is too short.

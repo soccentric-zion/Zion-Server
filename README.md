@@ -102,12 +102,12 @@ cmake --build build/asan
 | `ZION_OTA_STORAGE_PATH` | `/var/zion/ota` | OTA artifact directory |
 | `ZION_LOG_LEVEL` | `info` | Log level (trace/debug/info/warn/error) | --- ## Module Registry Modules are declared in a YAML file (path set by `ZION_REGISTRY_PATH`): ```yaml
 modules: - id: "com.example.temperature" name: "Temperature Monitor" description: "Reads temperature from sensor A" version: "1.2.0" result_type_url: "type.googleapis.com/zion.TempResult" config_type_url: "type.googleapis.com/zion.TempConfig" modes: ["single_shot", "monitoring"]
-``` --- ## Database Migrations SQL migration files live in `migrations/`. They are applied automatically at startup in alphabetical order. Migrations are idempotent (tracked in `schema_migrations`). To add a new migration, create `migrations/NNNN_description.sql`. --- ## API All protected endpoints require either:
-- A session cookie (from `POST/api/v1/auth/login`), or
-- An `Authorization: Bearer <token>` header. ### Key endpoints | Method | Path | Description |
+``` --- ## Database Migrations SQL migration files live in `migrations/`. They are applied automatically at startup in alphabetical order. Migrations are idempotent (tracked in `schema_migrations`). To add a new migration, create `migrations/NNNN_description.sql`. --- ## API Every path except `/api/v1/health`, `/api/v1/openapi.json` and `/api/v1/auth/login` needs `Authorization: Bearer <token>`. See [docs/api-contract.md](docs/api-contract.md).
+
+### Key endpoints | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/api/v1/health` | Health check |
-| POST | `/api/v1/auth/login` | Login → sets session |
+| POST | `/api/v1/auth/login` | Login → token |
 | POST | `/api/v1/auth/tokens` | Create API token |
 | GET | `/api/v1/modules` | List test modules |
 | POST | `/api/v1/runs` | Start a test run |

@@ -40,7 +40,7 @@ lasts 12 hours. After a 401, show the login page.
 |---|---|---|
 | `GET /auth/me` | | `{"user_id", "username"}` |
 | `POST /auth/logout` | | `{"ok": true}`; the token stops working |
-| `PATCH /auth/password` | `{"current_password", "new_password"}` | `{"ok": true}`; other logins are ended |
+| `PATCH /auth/password` | `{"current_password", "new_password"}` | `{"ok": true}`; other logins are ended. 403: wrong current password, 422: new one under 8 characters |
 | `POST /auth/tokens` | `{"label"}` | `{"token", "id", "label"}`; does not expire |
 | `GET /auth/tokens` | | `{"tokens": [{"id", "label"}]}` |
 | `DELETE /auth/tokens/{id}` | | `{"ok": true}` |

@@ -1,6 +1,6 @@
 #include "rest_api/DrogonAppFactory.h"
+#include "rest_api/Auth.h"
 #include "rest_api/Cors.h"
-#include "rest_api/filters/AuthFilter.h"
 #include "rest_api/controllers/HealthController.h"
 #include "rest_api/controllers/AuthController.h"
 #include "rest_api/controllers/RunsController.h"
@@ -42,8 +42,6 @@ void configure_drogon_app(const Settings&      settings,
     int port         = (colon != std::string::npos) ? std::stoi(http.substr(colon + 1)) : 8080;
     app.addListener(host, port);
 
-    app.enableSession(3600, drogon::Cookie::SameSite::kStrict);
-
     int threads = static_cast<int>(settings.concurrency.http_threads);
     app.setThreadNum(threads > 0 ? threads : 4);
 
@@ -64,6 +62,7 @@ void configure_drogon_app(const Settings&      settings,
     app.registerController(std::make_shared<SettingsController>());
 
     enable_cors(settings.cors_origin_list);
+    require_login(auth_svc);
     if (!settings.cors_origins.empty()) {
         spdlog::info("CORS configured for: {}", settings.cors_origins);
     }

@@ -11,6 +11,7 @@ public:
 
     METHOD_LIST_BEGIN
     ADD_METHOD_TO(AuthController::login,           "/api/v1/auth/login",          drogon::Post);
+    ADD_METHOD_TO(AuthController::me,              "/api/v1/auth/me",             drogon::Get);
     ADD_METHOD_TO(AuthController::logout,          "/api/v1/auth/logout",         drogon::Post);
     ADD_METHOD_TO(AuthController::create_token,    "/api/v1/auth/tokens",         drogon::Post);
     ADD_METHOD_TO(AuthController::list_tokens,     "/api/v1/auth/tokens",         drogon::Get);
@@ -20,6 +21,8 @@ public:
 
     void login(const drogon::HttpRequestPtr&,
                std::function<void(const drogon::HttpResponsePtr&)>&&);
+    void me(const drogon::HttpRequestPtr&,
+            std::function<void(const drogon::HttpResponsePtr&)>&&);
     void logout(const drogon::HttpRequestPtr&,
                 std::function<void(const drogon::HttpResponsePtr&)>&&);
     void create_token(const drogon::HttpRequestPtr&,

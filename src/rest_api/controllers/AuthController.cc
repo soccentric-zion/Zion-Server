@@ -1,4 +1,5 @@
 #include "rest_api/controllers/AuthController.h"
+#include "rest_api/Auth.h"
 #include "util/Errors.h"
 #include <drogon/HttpResponse.h>
 #include <json/json.h>
@@ -31,9 +32,9 @@ void AuthController::login(const drogon::HttpRequestPtr& req,
             cb(resp);
             return;
         }
-        auto session = req->getSession();
-        session->insert("user_id", result->user.id);
         Json::Value resp;
+        resp["token"]      = result->token;
+        resp["expires_at"] = result->expires_at;
         resp["user_id"]  = result->user.id;
         resp["username"] = result->user.username;
         cb(drogon::HttpResponse::newHttpJsonResponse(resp));
@@ -44,9 +45,24 @@ void AuthController::login(const drogon::HttpRequestPtr& req,
     }
 }
 
+void AuthController::me(const drogon::HttpRequestPtr& req,
+                         std::function<void(const drogon::HttpResponsePtr&)>&& cb) {
+    const auto user = svc_.get_user(req->getAttributes()->get<std::string>("user_id"));
+    if (!user) {
+        auto resp = drogon::HttpResponse::newHttpJsonResponse(err_json("login required"));
+        resp->setStatusCode(drogon::k401Unauthorized);
+        cb(resp);
+        return;
+    }
+    Json::Value resp;
+    resp["user_id"]  = user->id;
+    resp["username"] = user->username;
+    cb(drogon::HttpResponse::newHttpJsonResponse(resp));
+}
+
 void AuthController::logout(const drogon::HttpRequestPtr& req,
                              std::function<void(const drogon::HttpResponsePtr&)>&& cb) {
-    req->getSession()->clear();
+    svc_.logout(request_token(req));
     Json::Value resp;
     resp["ok"] = true;
     cb(drogon::HttpResponse::newHttpJsonResponse(resp));
@@ -104,12 +120,17 @@ void AuthController::change_password(const drogon::HttpRequestPtr& req,
     std::string old_password = (*body)["current_password"].asString();
     std::string new_password = (*body)["new_password"].asString();
     try {
-        svc_.change_password(user_id, old_password, new_password);
+        svc_.change_password(user_id, old_password, new_password, request_token(req));
         Json::Value resp; resp["ok"] = true;
         cb(drogon::HttpResponse::newHttpJsonResponse(resp));
     } catch (const AuthError& e) {
+        // Not 401: the login is fine, the password typed is not.
         auto resp = drogon::HttpResponse::newHttpJsonResponse(err_json(e.what()));
-        resp->setStatusCode(drogon::k401Unauthorized);
+        resp->setStatusCode(drogon::k403Forbidden);
+        cb(resp);
+    } catch (const ValidationError& e) {
+        auto resp = drogon::HttpResponse::newHttpJsonResponse(err_json(e.what()));
+        resp->setStatusCode(drogon::k422UnprocessableEntity);
         cb(resp);
     }
 }

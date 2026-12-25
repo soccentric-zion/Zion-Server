@@ -14,6 +14,7 @@ struct ApiToken {
     std::string last_used_at;
     std::string created_at;
     std::string revoked_at;
+    std::string expires_at;  // empty: does not expire
 };
 
 class ApiTokenRepository {
@@ -22,6 +23,13 @@ public:
     ApiToken create(const std::string& user_id,
                     const std::string& name,
                     const std::string& token_hash);
+
+    // A token of a login, valid for the given hours.
+    ApiToken create_login(const std::string& user_id, const std::string& token_hash,
+                          int hours);
+
+    // Revokes a user's login tokens, except the one with this hash.
+    void revoke_logins(const std::string& user_id, const std::string& except_hash);
 
     // Find by token_hash (used during authentication).
     std::optional<ApiToken> find_by_hash(const std::string& token_hash);
