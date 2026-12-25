@@ -1,5 +1,7 @@
 #include "rest_api/controllers/ModulesController.h"
 #include "util/Errors.h"
+#include <cmath>
+#include <cstdlib>
 #include <drogon/HttpResponse.h>
 #include <json/json.h>
 #include <sstream>
@@ -56,6 +58,13 @@ void ModulesController::trend(
     std::string to_ts   = req->getParameter("to");
     if (field.empty()) {
         Json::Value err; err["error"] = "field query param required";
+        auto resp = drogon::HttpResponse::newHttpJsonResponse(err);
+        resp->setStatusCode(drogon::k400BadRequest);
+        cb(resp);
+        return;
+    }
+    if (from_ts.empty() || to_ts.empty()) {
+        Json::Value err; err["error"] = "from and to query params required";
         auto resp = drogon::HttpResponse::newHttpJsonResponse(err);
         resp->setStatusCode(drogon::k400BadRequest);
         cb(resp);
@@ -123,7 +132,18 @@ void ModulesController::compare_runs(
     std::string a, std::string b) {
     double drift_pct = 5.0;
     auto dp = req->getParameter("drift_pct");
-    if (!dp.empty()) drift_pct = std::stod(dp);
+    if (!dp.empty()) {
+        // The whole value has to be a number that is zero or more.
+        char* end = nullptr;
+        drift_pct = std::strtod(dp.c_str(), &end);
+        if (*end != '\0' || !std::isfinite(drift_pct) || drift_pct < 0) {
+            Json::Value err; err["error"] = "drift_pct must be a number, zero or more";
+            auto resp = drogon::HttpResponse::newHttpJsonResponse(err);
+            resp->setStatusCode(drogon::k400BadRequest);
+            cb(resp);
+            return;
+        }
+    }
     auto entries = cmp_svc_.compare(a, b, drift_pct);
     Json::Value arr{Json::arrayValue};
     for (const auto& e : entries) {
