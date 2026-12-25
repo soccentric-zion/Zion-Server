@@ -107,6 +107,10 @@ int ThresholdService::evaluate(const Result& result) {
             payload["test_id"]    = result.test_id;
             payload["metric_key"] = rule.metric_key;
             payload["op"]         = rule.op;
+            // A long run would otherwise raise the same notification at every tick.
+            if (notif_repo_.raised("result.threshold_crossed", Json::FastWriter{}.write(payload))) {
+                continue;
+            }
             payload["result_id"]  = result.id;
             notif_repo_.create("result.threshold_crossed", Json::FastWriter{}.write(payload));
             spdlog::info("threshold: crossed — run_id={} module_id={} test_id={} key={} op={}",

@@ -24,6 +24,9 @@ class NotificationRepository {
 public:
     Notification              create(const std::string& kind,
                                      const std::string& payload_json);
+    // True if a notification of this kind holds all of these payload fields.
+    bool                      raised(const std::string& kind,
+                                     const std::string& payload_json);
     std::vector<Notification> list(const NotificationFilter& f);
     void                      mark_read(const std::string& id);
     void                      mark_all_read();

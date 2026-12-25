@@ -29,6 +29,13 @@ Notification NotificationRepository::create(const std::string& kind,
     return row_to_notif(rows[0]);
 }
 
+bool NotificationRepository::raised(const std::string& kind,
+                                    const std::string& payload_json) {
+    return !db::get_db_client()->execSqlSync(
+        "SELECT 1 FROM notifications WHERE kind=$1 AND payload @> $2::JSONB LIMIT 1",
+        kind.c_str(), payload_json.c_str()).empty();
+}
+
 std::vector<Notification> NotificationRepository::list(const NotificationFilter& f) {
     auto db = db::get_db_client();
     std::string sql =

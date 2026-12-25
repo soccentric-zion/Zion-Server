@@ -81,14 +81,17 @@ bool RunService::ingest_batch(const std::string& run_id, const std::string& modu
 void RunService::notify(const Result& result) {
     const bool failure = is_terminal_failure(result.status, result.severity);
     if (!failure && !is_warning(result.status, result.severity)) return;
+    const char* kind = failure ? "test.failure" : "test.warning";
     Json::Value payload;
     payload["run_id"]    = result.run_id;
     payload["module_id"] = result.module_id;
     payload["test_id"]   = result.test_id;
+    // Once per test and run, however often it fails.
+    if (notif_repo_.raised(kind, Json::FastWriter{}.write(payload))) return;
     payload["status"]    = std::to_string(result.status);
     payload["severity"]  = std::to_string(result.severity);
     payload["result_id"] = result.id;
-    notifier_.emit(failure ? "test.failure" : "test.warning", Json::FastWriter{}.write(payload));
+    notifier_.emit(kind, Json::FastWriter{}.write(payload));
 }
 
 // static

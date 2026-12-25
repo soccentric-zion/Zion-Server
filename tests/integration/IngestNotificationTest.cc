@@ -71,3 +71,19 @@ TEST_F(IngestNotificationTest, NothingForAPass) {
     EXPECT_EQ(count("test.failure"), 0);
     EXPECT_EQ(count("test.warning"), 0);
 }
+
+TEST_F(IngestNotificationTest, OnePerFailingTestInARun) {
+    for (int seq = 1; seq <= 3; ++seq) {
+        send(seq, hal::common::TEST_STATUS_FAIL, hal::common::TEST_SEVERITY_CRITICAL, 5.0);
+    }
+    EXPECT_EQ(count("test.failure"), 1);
+    EXPECT_EQ(count("result.threshold_crossed"), 1);
+
+    // A new run of the same test notifies again.
+    runs.complete_run(run.id, "failed");
+    run = runs.start_run(R"({"modules":[{"module_id":"gpio"}]})", "long_run", "again", "");
+    runs.mark_running(run.id);
+    send(1, hal::common::TEST_STATUS_FAIL, hal::common::TEST_SEVERITY_CRITICAL, 5.0);
+    EXPECT_EQ(count("test.failure"), 2);
+    EXPECT_EQ(count("result.threshold_crossed"), 2);
+}
