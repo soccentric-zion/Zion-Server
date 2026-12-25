@@ -1,4 +1,6 @@
 #include "rest_api/controllers/LogsController.h"
+#include "util/Errors.h"
+#include "util/Uuid.h"
 #include <drogon/HttpAppFramework.h>
 #include <drogon/HttpResponse.h>
 #include <json/json.h>
@@ -144,7 +146,23 @@ void LogsController::create_bookmark(const drogon::HttpRequestPtr& req,
     auto body = req->getJsonObject();
     std::string log_id = body ? (*body)["log_id"].asString() : "";
     std::string note   = body ? (*body)["note"].asString()   : "";
-    auto b = svc_.create_bookmark(user_id, log_id, note);
+    const auto refuse = [&cb](drogon::HttpStatusCode code, const std::string& what) {
+        Json::Value err; err["error"] = what;
+        auto resp = drogon::HttpResponse::newHttpJsonResponse(err);
+        resp->setStatusCode(code);
+        cb(resp);
+    };
+    if (!util::is_valid_uuid(log_id)) {
+        refuse(drogon::k400BadRequest, "log_id must be the id of a log line");
+        return;
+    }
+    LogBookmark b;
+    try {
+        b = svc_.create_bookmark(user_id, log_id, note);
+    } catch (const NotFoundError& e) {
+        refuse(drogon::k404NotFound, e.what());
+        return;
+    }
     Json::Value v;
     v["id"]         = b.id;
     v["log_id"]     = b.log_id;

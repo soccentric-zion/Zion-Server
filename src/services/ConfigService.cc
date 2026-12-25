@@ -22,6 +22,7 @@ std::vector<TestConfig> ConfigService::list(bool include_archived) {
 }
 
 TestConfig ConfigService::update(const TestConfig& c, const std::string& actor_user_id) {
+    get(c.id);  // an unknown id changes and records nothing
     repo_.update(c);
     audit_repo_.log(actor_user_id, "config.updated", "test_config", c.id, "{}");
     return get(c.id);

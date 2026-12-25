@@ -1,6 +1,7 @@
 #include "rest_api/DrogonAppFactory.h"
 #include "rest_api/Auth.h"
 #include "rest_api/Cors.h"
+#include "rest_api/RequestCheck.h"
 #include "rest_api/RunId.h"
 #include "rest_api/controllers/HealthController.h"
 #include "rest_api/controllers/AuthController.h"
@@ -62,6 +63,7 @@ void configure_drogon_app(const Settings&      settings,
     enable_cors(settings.cors_origin_list);
     require_login(auth_svc);
     require_run(run_svc);
+    require_readable_requests();
     if (!settings.cors_origins.empty()) {
         spdlog::info("CORS configured for: {}", settings.cors_origins);
     }

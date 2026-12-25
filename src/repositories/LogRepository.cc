@@ -1,4 +1,5 @@
 #include "repositories/LogRepository.h"
+#include "util/Errors.h"
 #include "db/DbClient.h"
 #include "db/Query.h"
 
@@ -84,11 +85,13 @@ LogBookmark LogRepository::create_bookmark(const std::string& user_id,
                                             const std::string& log_id,
                                             const std::string& note) {
     auto db = db::get_db_client();
+    // Inserts nothing when there is no such log line.
     auto rows = db->execSqlSync(
         "INSERT INTO log_bookmarks (user_id, log_id, note)"
-        " VALUES ($1::UUID, $2::UUID, $3)"
+        " SELECT $1::UUID, id, $3 FROM log_entries WHERE id=$2::UUID"
         " RETURNING id,  user_id::TEXT,  log_id::TEXT,  note,  created_at::TEXT", 
         user_id.c_str(),  log_id.c_str(),  note.c_str());
+    if (rows.empty()) throw NotFoundError("log entry " + log_id);
     const auto& r = rows[0];
     return LogBookmark{
         r["id"].as<std::string>(),
