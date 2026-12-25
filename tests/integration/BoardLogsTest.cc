@@ -44,3 +44,19 @@ TEST_F(BoardLogsTest, StoredWithTheBoardsTimeAndRun) {
     EXPECT_EQ(of_run[0].severity, "warn");
     EXPECT_EQ(of_run[0].timestamp.rfind("2023-11-14", 0), 0u) << of_run[0].timestamp;
 }
+
+TEST_F(BoardLogsTest, ABatchSentAgainIsStoredOnce) {
+    zion::LogService logs;
+    acadia::stream::LogBatch batch;
+    batch.set_run_id("_system");
+    batch.set_batch_seq(1);
+    add(batch, "_system", "info", "once");
+    logs.ingest_board_batch(batch);
+    logs.ingest_board_batch(batch);
+    EXPECT_EQ(logs.list({}).size(), 1u);
+
+    // A flashed board counts from 1 again.
+    batch.mutable_lines(0)->mutable_timestamp()->set_seconds(1'800'000'000);
+    logs.ingest_board_batch(batch);
+    EXPECT_EQ(logs.list({}).size(), 2u);
+}

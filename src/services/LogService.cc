@@ -25,6 +25,11 @@ std::string severity_of(const std::string& level) {
 }  // namespace
 
 void LogService::ingest_board_batch(const acadia::stream::LogBatch& batch) {
+    if (batch.lines().empty()) return;
+    const auto& first = batch.lines(0).timestamp();
+    const int64_t first_us = first.seconds() * 1'000'000 + first.nanos() / 1000;
+    // Sent again because the acknowledgement got lost.
+    if (log_repo_.has_batch(batch.run_id(), batch.batch_seq(), first_us)) return;
     for (const auto& line : batch.lines()) {
         LogEntry e;
         // Empty for "_system": the line belongs to no run.
@@ -36,6 +41,8 @@ void LogService::ingest_board_batch(const acadia::stream::LogBatch& batch) {
         e.time_us  = line.timestamp().seconds() * 1'000'000 + line.timestamp().nanos() / 1000;
         ingest(e);
     }
+    // Only now: a batch that failed part way is stored when it comes again.
+    log_repo_.add_batch(batch.run_id(), batch.batch_seq(), first_us);
 }
 
 std::vector<LogEntry> LogService::list(const LogFilter& f) {

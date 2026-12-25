@@ -47,6 +47,9 @@ struct SavedLogView {
 class LogRepository {
 public:
     LogEntry             insert(const LogEntry& e);
+    // The board batches already stored.
+    bool has_batch(const std::string& run_id, int64_t batch_seq, int64_t first_time_us);
+    void add_batch(const std::string& run_id, int64_t batch_seq, int64_t first_time_us);
     std::vector<LogEntry> list(const LogFilter& f);
     int64_t              count(const LogFilter& f);
 

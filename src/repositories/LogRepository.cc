@@ -161,4 +161,20 @@ std::vector<SavedLogView> LogRepository::list_views(const std::string& user_id) 
     return out;
 }
 
+bool LogRepository::has_batch(const std::string& run_id, int64_t batch_seq,
+                              int64_t first_time_us) {
+    return !db::get_db_client()->execSqlSync(
+        "SELECT 1 FROM log_batches WHERE run_id=$1 AND batch_seq=$2::BIGINT"
+        " AND first_time_us=$3::BIGINT",
+        run_id.c_str(), batch_seq, first_time_us).empty();
+}
+
+void LogRepository::add_batch(const std::string& run_id, int64_t batch_seq,
+                              int64_t first_time_us) {
+    db::get_db_client()->execSqlSync(
+        "INSERT INTO log_batches (run_id, batch_seq, first_time_us)"
+        " VALUES ($1, $2::BIGINT, $3::BIGINT) ON CONFLICT DO NOTHING",
+        run_id.c_str(), batch_seq, first_time_us);
+}
+
 }  // namespace zion
