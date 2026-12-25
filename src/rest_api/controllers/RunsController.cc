@@ -1,6 +1,7 @@
 #include "rest_api/controllers/RunsController.h"
 #include "repositories/ResultRepository.h"
 #include "util/Errors.h"
+#include "util/ModeName.h"
 #include "util/ResultConvert.h"
 #include <drogon/HttpResponse.h>
 #include <drogon/utils/Utilities.h>
@@ -15,15 +16,12 @@
 
 namespace zion::rest {
 
-// Canonical mode mapping (REST wire string u2192 canonical form)
-// Dashboard sends: "single_shot", "long_run", "monitoring", "event"
-// Mapping to proto ExecutionMode: single_shot=1, long_run=2, monitoring=3, event=4
+// Accepts a mode name or its ExecutionMode number; single_shot if left out.
 static std::string normalize_mode(const std::string& raw) {
-    if (raw == "single_shot" || raw == "1") return "single_shot";
-    if (raw == "long_run"    || raw == "2") return "long_run";
-    if (raw == "monitoring"  || raw == "3") return "monitoring";
-    if (raw == "event"       || raw == "4") return "event";
-    return raw.empty() ? "single_shot" : raw;
+    if (raw.empty()) return "single_shot";
+    if (raw.size() == 1 && raw[0] >= '1' && raw[0] <= '4')
+        return util::mode_name(raw[0] - '0');
+    return raw;
 }
 
 

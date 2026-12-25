@@ -112,7 +112,7 @@ void HalServiceImpl::persist_result(const std::string& run_id,
     auto status = validate_module(req->module_id());
     if (!status.ok()) return status;
 
-    auto run = run_svc_.start_run("{}", "long_term", "long_term", "");
+    auto run = run_svc_.start_run("{}", "long_run", "long_run", "");
     run_svc_.mark_running(run.id);
 
     spdlog::info("grpc: StartLongTerm run_id={} module_id={}", run.id, req->module_id());
@@ -165,7 +165,7 @@ void HalServiceImpl::persist_result(const std::string& run_id,
     auto status = validate_module(req->module_id());
     if (!status.ok()) return status;
 
-    auto run = run_svc_.start_run("{}", "event_based", "event_based", "");
+    auto run = run_svc_.start_run("{}", "event", "event", "");
     run_svc_.mark_running(run.id);
 
     spdlog::info("grpc: StartEventBased run_id={} module_id={}", run.id, req->module_id());

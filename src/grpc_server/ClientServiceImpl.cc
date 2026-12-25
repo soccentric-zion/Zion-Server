@@ -1,4 +1,5 @@
 #include "grpc_server/ClientServiceImpl.h"
+#include "util/ModeName.h"
 #include "util/Time.h"
 
 #include "google/protobuf/any.pb.h"
@@ -22,7 +23,7 @@ void ClientServiceImpl::handle_result_batch(
     const acadia::stream::TestResultBatch& batch,
     BoundedQueue<IngestWork>&              queue) {
 
-    const std::string mode = std::to_string(static_cast<int>(batch.mode()));
+    const std::string mode = util::mode_name(batch.mode());
 
     for (const auto& sample : batch.samples()) {
         const std::string type_url = sample.payload().type_url();
