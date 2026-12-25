@@ -12,7 +12,6 @@ protected:
     void SetUp() override {
         if (!zion::test::have_test_db()) GTEST_SKIP() << "ZION_TEST_DB_HOST not set";
         zion::test::connect_empty_db();
-        ::setenv("ZION_SESSION_SECRET", "0123456789012345678901234567890123", 1);
         zion::db::MigrationRunner{ZION_MIGRATIONS_DIR}.run();
         zion::Template t;
         t.name = "nightly gpio";

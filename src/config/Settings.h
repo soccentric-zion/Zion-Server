@@ -41,7 +41,6 @@ struct BackpressureSettings {
 };
 
 struct AuthSettings {
-    std::string session_secret;
     std::string admin_password;  // used once, to create the admin account
     uint32_t    argon2_mem_kib  = 65536;
     uint32_t    argon2_iter     = 3;
@@ -77,8 +76,7 @@ struct Settings {
 };
 
 // Load settings from environment variables.  Falls back to defaults for any
-// variable that is absent or empty.  Throws std::runtime_error if a required
-// variable (e.g. ZION_SESSION_SECRET) is absent or below minimum length.
+// variable that is absent or empty.
 Settings load_settings();
 
 // Returns a human-readable summary (no secrets) for startup logging.

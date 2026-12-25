@@ -57,7 +57,6 @@ modules:
 
 // With no ZION_REGISTRY_PATH the server reads the HAL list shipped with it.
 TEST(ModuleRegistryTest, DefaultPathHasEveryHalModule) {
-    ::setenv("ZION_SESSION_SECRET", "0123456789012345678901234567890123", 1);
     ::unsetenv("ZION_REGISTRY_PATH");
     ModuleRegistry reg;
     reg.load(zion::load_settings().registry_path);

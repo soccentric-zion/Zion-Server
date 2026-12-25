@@ -25,7 +25,7 @@ echo "[2/5] Setting up environment..."
 if [ ! -f "$PROJECT_ROOT/.env" ]; then
     echo "Creating .env from .env.example..."
     cp "$PROJECT_ROOT/.env.example" "$PROJECT_ROOT/.env"
-    echo "⚠ Please edit .env and set ZION_SESSION_SECRET and database password!"
+    echo "⚠ Please edit .env and set ZION_ADMIN_PASSWORD and the database password!"
 else
     echo ".env already exists"
 fi

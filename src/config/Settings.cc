@@ -98,17 +98,11 @@ Settings load_settings() {
     s.backpressure.log_queue_size    = env_u32("ZION_LOG_QUEUE_SIZE",    4096);
 
     // Auth
-    s.auth.session_secret  = env_str("ZION_SESSION_SECRET", "");
     s.auth.admin_password  = env_str("ZION_ADMIN_PASSWORD", "");
     s.auth.argon2_mem_kib  = env_u32("ZION_ARGON2_MEM_KIB", 65536);
     s.auth.argon2_iter     = env_u32("ZION_ARGON2_ITER",    3);
     s.auth.argon2_parallel = env_u32("ZION_ARGON2_PARALLEL", 4);
     s.auth.login_rate_limit = env_u32("ZION_LOGIN_RATE_LIMIT", 10);
-
-    if (s.auth.session_secret.size() < 32) {
-        throw std::runtime_error(
-            "ZION_SESSION_SECRET must be set and at least 32 characters long");
-    }
 
     // SMTP
     s.smtp.host     = env_str("ZION_SMTP_HOST",     "");
