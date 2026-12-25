@@ -69,6 +69,17 @@ TEST_F(ListFilterTest, Logs) {
     EXPECT_EQ(repo.list(f).size(), 1u);
 }
 
+TEST_F(ListFilterTest, LogCountMatchesTheFilters) {
+    zion::LogRepository repo;
+    zion::LogFilter f;
+    EXPECT_EQ(repo.count(f), 2);
+    f.source = "kernel";
+    EXPECT_EQ(repo.count(f), 1);
+    f.source = "nothing";
+    f.limit = 1;
+    EXPECT_EQ(repo.count(f), 0);
+}
+
 TEST_F(ListFilterTest, Audit) {
     zion::AuditRepository repo;
     zion::AuditFilter f;

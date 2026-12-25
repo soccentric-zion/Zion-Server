@@ -33,13 +33,13 @@ LogEntry LogRepository::insert(const LogEntry& e) {
     return row_to_log(rows[0]);
 }
 
-std::vector<LogEntry> LogRepository::list(const LogFilter& f) {
-    auto db = db::get_db_client();
+namespace {
+
+// The WHERE clause of a filter; appends its values to params.
+std::string where(const LogFilter& f, std::vector<std::string>& params) {
     std::ostringstream sql;
-    std::vector<std::string> params;
-    int p = 1;
-    sql << "SELECT id, source, severity, timestamp::TEXT, message, metadata::TEXT,"
-           "  run_id::TEXT FROM log_entries WHERE 1=1";
+    int p = static_cast<int>(params.size()) + 1;
+    sql << " WHERE 1=1";
 
     if (!f.source.empty())   { sql << " AND source=$"   << p++; params.push_back(f.source); }
     if (!f.severity.empty()) { sql << " AND severity=$" << p++; params.push_back(f.severity); }
@@ -50,6 +50,17 @@ std::vector<LogEntry> LogRepository::list(const LogFilter& f) {
         sql << " AND to_tsvector('english', message) @@ plainto_tsquery('english', $" << p++ << ")";
         params.push_back(f.query);
     }
+    return sql.str();
+}
+
+}  // namespace
+
+std::vector<LogEntry> LogRepository::list(const LogFilter& f) {
+    auto db = db::get_db_client();
+    std::vector<std::string> params;
+    std::ostringstream sql;
+    sql << "SELECT id, source, severity, timestamp::TEXT, message, metadata::TEXT,"
+           "  run_id::TEXT FROM log_entries" << where(f, params);
 
     sql << " ORDER BY timestamp DESC LIMIT " << f.limit << " OFFSET " << f.offset;
     auto rows = db::exec_params(db, sql.str(), params);
@@ -61,8 +72,9 @@ std::vector<LogEntry> LogRepository::list(const LogFilter& f) {
 
 int64_t LogRepository::count(const LogFilter& f) {
     auto db = db::get_db_client();
-    auto rows = db->execSqlSync(
-        "SELECT COUNT(*) FROM log_entries WHERE 1=1");
+    std::vector<std::string> params;
+    const std::string sql = "SELECT COUNT(*) FROM log_entries" + where(f, params);
+    auto rows = db::exec_params(db, sql, params);
     return rows[0][0].as<int64_t>();
 }
 
