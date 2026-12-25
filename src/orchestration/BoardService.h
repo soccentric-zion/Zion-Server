@@ -55,6 +55,12 @@ public:
     // Throws NotFoundError, or ConflictError if the run is already over.
     void cancel_run(const std::string& run_id, const std::string& user_id);
 
+    // Holds or continues a repeating run on the board. Throws NotFoundError, or
+    // ConflictError if the run is in another state, is single shot (the board
+    // cannot hold it) or no board is connected.
+    void pause_run(const std::string& run_id, const std::string& user_id);
+    void resume_run(const std::string& run_id, const std::string& user_id);
+
     // Stores the results of one batch. True if the batch may be acknowledged.
     bool on_result_batch(const acadia::stream::TestResultBatch& batch);
 
@@ -62,7 +68,9 @@ public:
     void on_configure_ack(const acadia::stream::ConfigureAck& ack);
 
 private:
-    enum class Command { kStop };
+    enum class Command { kStop, kPause, kResume };
+    // The run, if it is in the wanted state and the board can be told.
+    Run run_for_command(const std::string& run_id, const std::string& wanted);
     bool send_command(const std::string& wire_id, Command command);
     // To every module of the run that has not finished.
     void command_run(const std::string& run_id, Command command);

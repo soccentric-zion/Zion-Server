@@ -143,6 +143,8 @@ bool BoardService::send_command(const std::string& wire_id, Command command) {
     acadia::stream::ServerMessage message;
     switch (command) {
     case Command::kStop: message.mutable_stop_run()->set_run_id(wire_id); break;
+    case Command::kPause: message.mutable_pause_run()->set_run_id(wire_id); break;
+    case Command::kResume: message.mutable_resume_run()->set_run_id(wire_id); break;
     }
     return writer_(message);
 }
@@ -166,9 +168,13 @@ void BoardService::reconcile(const acadia::stream::HelloReport& hello) {
             status = runs_.get_run(run_id).status;
         } catch (const NotFoundError&) {
         }
-        // Cancelled, refused or deleted while the board was away.
+        // Cancelled, refused, deleted, paused or resumed while the board was away.
         if (status.empty() || status == "cancelled" || status == "failed") {
             send_command(active.run_id(), Command::kStop);
+        } else if (status == "paused" && active.state() == acadia::stream::RUNNING) {
+            send_command(active.run_id(), Command::kPause);
+        } else if (status == "running" && active.state() == acadia::stream::PAUSED) {
+            send_command(active.run_id(), Command::kResume);
         }
     }
 }
@@ -182,6 +188,31 @@ void BoardService::cancel_run(const std::string& run_id, const std::string& user
     }
     runs_.cancel_run(run_id, user_id);
     command_run(run_id, Command::kStop);
+}
+
+Run BoardService::run_for_command(const std::string& run_id, const std::string& wanted) {
+    if (!util::is_valid_uuid(run_id)) throw NotFoundError("run " + run_id);
+    Run run = runs_.get_run(run_id);
+    if (run.status != wanted) throw ConflictError("the run is " + run.status);
+    if (run.mode == "single_shot") {
+        throw ConflictError("a single shot run cannot be paused");
+    }
+    if (!writer_) throw ConflictError("no board is connected");
+    return run;
+}
+
+void BoardService::pause_run(const std::string& run_id, const std::string& user_id) {
+    std::lock_guard lock{mutex_};
+    run_for_command(run_id, "running");
+    runs_.pause_run(run_id, user_id);
+    command_run(run_id, Command::kPause);
+}
+
+void BoardService::resume_run(const std::string& run_id, const std::string& user_id) {
+    std::lock_guard lock{mutex_};
+    run_for_command(run_id, "paused");
+    runs_.resume_run(run_id, user_id);
+    command_run(run_id, Command::kResume);
 }
 
 bool BoardService::on_result_batch(const acadia::stream::TestResultBatch& batch) {

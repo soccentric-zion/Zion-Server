@@ -207,3 +207,32 @@ TEST_F(BoardRunTest, StopsOnReconnectWhatWasCancelledMeanwhile) {
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_EQ(sent[0].stop_run().run_id(), run.id + "/gpio");
 }
+
+TEST_F(BoardRunTest, PauseAndResumeReachTheBoard) {
+    connect();
+    const auto once = board.start_run(spec_for({"gpio"}), "r", "");
+    EXPECT_THROW(board.pause_run(once.id, ""), zion::ConflictError);
+
+    const auto run = board.start_run(spec_for({"gpio"}, "long_run"), "r", "");
+    EXPECT_THROW(board.resume_run(run.id, ""), zion::ConflictError);
+    sent.clear();
+    board.pause_run(run.id, "");
+    EXPECT_EQ(runs.get_run(run.id).status, "paused");
+    ASSERT_EQ(sent.size(), 1u);
+    EXPECT_EQ(sent[0].pause_run().run_id(), run.id + "/gpio");
+
+    // The board did not get it and reconnects still running.
+    auto* active = hello.add_runs();
+    active->set_run_id(run.id + "/gpio");
+    active->set_state(acadia::stream::RUNNING);
+    sent.clear();
+    connect();
+    ASSERT_EQ(sent.size(), 1u);
+    EXPECT_EQ(sent[0].pause_run().run_id(), run.id + "/gpio");
+
+    sent.clear();
+    board.resume_run(run.id, "");
+    EXPECT_EQ(runs.get_run(run.id).status, "running");
+    ASSERT_EQ(sent.size(), 1u);
+    EXPECT_EQ(sent[0].resume_run().run_id(), run.id + "/gpio");
+}

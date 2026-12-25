@@ -243,18 +243,30 @@ void RunsController::pause(const drogon::HttpRequestPtr& req,
                             std::function<void(const drogon::HttpResponsePtr&)>&& cb,
                             std::string id) {
     std::string user_id = req->getAttributes()->get<std::string>("user_id");
-    svc_.pause_run(id, user_id);
-    Json::Value resp; resp["ok"] = true;
-    cb(drogon::HttpResponse::newHttpJsonResponse(resp));
+    try {
+        board_.pause_run(id, user_id);
+        Json::Value resp; resp["ok"] = true;
+        cb(drogon::HttpResponse::newHttpJsonResponse(resp));
+    } catch (const NotFoundError& e) {
+        cb(error_response(drogon::k404NotFound, e.what()));
+    } catch (const ConflictError& e) {
+        cb(error_response(drogon::k409Conflict, e.what()));
+    }
 }
 
 void RunsController::resume(const drogon::HttpRequestPtr& req,
                              std::function<void(const drogon::HttpResponsePtr&)>&& cb,
                              std::string id) {
     std::string user_id = req->getAttributes()->get<std::string>("user_id");
-    svc_.resume_run(id, user_id);
-    Json::Value resp; resp["ok"] = true;
-    cb(drogon::HttpResponse::newHttpJsonResponse(resp));
+    try {
+        board_.resume_run(id, user_id);
+        Json::Value resp; resp["ok"] = true;
+        cb(drogon::HttpResponse::newHttpJsonResponse(resp));
+    } catch (const NotFoundError& e) {
+        cb(error_response(drogon::k404NotFound, e.what()));
+    } catch (const ConflictError& e) {
+        cb(error_response(drogon::k409Conflict, e.what()));
+    }
 }
 
 void RunsController::results(const drogon::HttpRequestPtr& req,
