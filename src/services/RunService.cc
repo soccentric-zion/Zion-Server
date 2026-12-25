@@ -43,12 +43,6 @@ void RunService::mark_running(const std::string& run_id) {
     spdlog::info("run: started id={}", run_id);
 }
 
-Result RunService::ingest_result(const Result& r) {
-    auto saved = result_repo_.insert(r);
-    broadcast_result(r.run_id, saved);
-    return saved;
-}
-
 namespace {
 
 Result to_row(const hal::common::TestResult& tr, const std::string& run_id,
@@ -74,12 +68,27 @@ bool RunService::ingest_batch(const std::string& run_id, const std::string& modu
         broadcast_result(run_id, r);
         try {
             alerts_.check(r);
+            thresholds_.evaluate(r);
+            notify(r);
         } catch (const std::exception& e) {
-            // The result is stored; an alert must not keep the board resending it.
-            spdlog::error("run: alert check failed run_id={}: {}", run_id, e.what());
+            // The result is stored; a notification must not keep the board resending it.
+            spdlog::error("run: notifying failed run_id={}: {}", run_id, e.what());
         }
     }
     return true;
+}
+
+void RunService::notify(const Result& result) {
+    const bool failure = is_terminal_failure(result.status, result.severity);
+    if (!failure && !is_warning(result.status, result.severity)) return;
+    Json::Value payload;
+    payload["run_id"]    = result.run_id;
+    payload["module_id"] = result.module_id;
+    payload["test_id"]   = result.test_id;
+    payload["status"]    = std::to_string(result.status);
+    payload["severity"]  = std::to_string(result.severity);
+    payload["result_id"] = result.id;
+    notifier_.emit(failure ? "test.failure" : "test.warning", Json::FastWriter{}.write(payload));
 }
 
 // static

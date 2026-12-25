@@ -3,6 +3,8 @@
 #include "repositories/RunRepository.h"
 #include "repositories/ResultRepository.h"
 #include "services/Alerts.h"
+#include "services/NotificationService.h"
+#include "services/ThresholdService.h"
 #include "repositories/AuditRepository.h"
 #include "repositories/NotificationRepository.h"
 
@@ -26,6 +28,8 @@ using StatusSubscriber = std::function<void(const Run&)>;
 
 class RunService {
 public:
+    explicit RunService(const SmtpSettings& smtp = {}) : notifier_(smtp) {}
+
     // Create and start (enqueue) a new run.
     Run start_run(const std::string& config_snapshot_json,
                   const std::string& mode,
@@ -38,12 +42,6 @@ public:
     // Transition the run to 'running'.
     void mark_running(const std::string& run_id);
 
-
-    // Primary ingest path: persist a TestResult proto received from the Client.
-    // Converts the proto to a Result struct, inserts (with subtests), returns saved row.
-    // Validates status != UNSPECIFIED; throws ValidationError if unspecified.
-    // Stores one result and tells the viewers.
-    Result ingest_result(const Result& r);
 
     // Stores one batch of the board's results, once. False if it already was.
     bool ingest_batch(const std::string& run_id, const std::string& module_id,
@@ -136,6 +134,11 @@ private:
     AuditRepository      audit_repo_;
     NotificationRepository notif_repo_;
     Alerts                 alerts_;
+    ThresholdService       thresholds_;
+    NotificationService    notifier_;
+
+    // The notifications a newly stored result raises.
+    void notify(const Result& result);
 
     std::mutex                                         subs_mutex_;
     std::unordered_map<uint64_t, ResultSubscriber>     subs_;

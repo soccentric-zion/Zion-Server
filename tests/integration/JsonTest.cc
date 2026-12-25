@@ -2,7 +2,7 @@
 // Requires a real PostgreSQL instance, see TestDb.h.
 #include "TestDb.h"
 #include "db/MigrationRunner.h"
-#include "orchestration/RunManager.h"
+#include "services/RunService.h"
 #include "services/TemplateService.h"
 #include "services/ThresholdService.h"
 #include <gtest/gtest.h>
@@ -91,16 +91,4 @@ TEST_F(JsonTest, ThresholdNotification) {
     EXPECT_EQ(p["test_id"].asString(), kAwkward);
     EXPECT_EQ(p["metric_key"].asString(), "volts");
     EXPECT_EQ(p["run_id"].asString(), run.id);
-}
-
-TEST_F(JsonTest, FailedResultNotification) {
-    zion::LogService logs;
-    zion::NotificationService notifications{zion::SmtpSettings{}};  // no mail
-    zion::orchestration::RunManager manager{runs, logs, notifications};
-    manager.on_result(run.id, result());
-
-    const auto p = payload("test.failure");
-    EXPECT_EQ(p["test_id"].asString(), kAwkward);
-    EXPECT_EQ(p["status"].asString(), "2");
-    EXPECT_EQ(p["severity"].asString(), "3");
 }

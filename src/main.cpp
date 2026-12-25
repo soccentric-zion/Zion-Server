@@ -16,7 +16,6 @@
 #include "services/TemplateService.h"
 #include "services/ScheduleService.h"
 #include "services/NotificationService.h"
-#include "services/ThresholdService.h"
 #include "services/AnomalyService.h"
 #include "services/CompareService.h"
 
@@ -25,7 +24,6 @@
 
 #include "rest_api/DrogonAppFactory.h"
 
-#include "orchestration/RunManager.h"
 #include "orchestration/Scheduler.h"
 #include "orchestration/BoardService.h"
 #include "orchestration/RetentionScheduler.h"
@@ -95,7 +93,7 @@ int main() {
 
     // --- Services ---
     zion::AuthService          auth_svc{settings.auth};
-    zion::RunService           run_svc;
+    zion::RunService           run_svc{settings.smtp};
     zion::LogService           log_svc;
     zion::ModuleService        mod_svc{registry};
     zion::TargetService        target_svc;
@@ -103,7 +101,6 @@ int main() {
     zion::TemplateService      template_svc;
     zion::ScheduleService      schedule_svc;
     zion::NotificationService  notif_svc{settings.smtp};
-    zion::ThresholdService     threshold_svc;
     zion::AnomalyService       anomaly_svc;
     zion::CompareService       compare_svc;
 
@@ -115,7 +112,6 @@ int main() {
     }
 
     // --- Orchestration ---
-    zion::orchestration::RunManager      run_mgr{run_svc, log_svc, notif_svc};
     zion::orchestration::BoardService    board_svc{target_svc, run_svc, registry};
     zion::orchestration::Scheduler       scheduler{schedule_svc, template_svc, run_svc,
                                                    board_svc};
