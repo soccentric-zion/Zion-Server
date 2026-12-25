@@ -37,8 +37,8 @@ public:
     // List all non-revoked tokens for a user.
     std::vector<ApiToken> list_for_user(const std::string& user_id);
 
-    // Revoke a token by id.
-    void revoke(const std::string& id);
+    // Revokes one of the user's tokens; NotFoundError if the user has no such token.
+    void revoke(const std::string& id, const std::string& user_id);
 
     // Update last_used_at to now.
     void touch(const std::string& id);

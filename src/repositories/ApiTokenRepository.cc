@@ -99,11 +99,12 @@ std::vector<ApiToken> ApiTokenRepository::list_for_user(const std::string& user_
     return out;
 }
 
-void ApiTokenRepository::revoke(const std::string& id) {
+void ApiTokenRepository::revoke(const std::string& id, const std::string& user_id) {
     auto db = db::get_db_client();
     const auto done = db->execSqlSync(
-        "UPDATE api_tokens SET revoked_at = NOW() WHERE id = $1::UUID", 
-        id.c_str());
+        "UPDATE api_tokens SET revoked_at = NOW()"
+        " WHERE id = $1::UUID AND user_id = NULLIF($2,'')::UUID",
+        id.c_str(), user_id.c_str());
     if (done.affectedRows() == 0) throw NotFoundError("token " + id);
 }
 

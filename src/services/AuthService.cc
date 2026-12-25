@@ -54,7 +54,7 @@ std::optional<LoginResult> AuthService::login(const std::string& username,
 
 void AuthService::logout(const std::string& token) {
     if (auto found = token_repo_.find_by_hash(util::sha256_hex(token))) {
-        token_repo_.revoke(found->id);
+        token_repo_.revoke(found->id, found->user_id);
     }
 }
 
@@ -115,7 +115,7 @@ std::vector<ApiToken> AuthService::list_tokens(const std::string& user_id) {
 
 void AuthService::revoke_token(const std::string& token_id,
                                 const std::string& actor_user_id) {
-    token_repo_.revoke(token_id);
+    token_repo_.revoke(token_id, actor_user_id);
     audit_repo_.log(actor_user_id, "token.revoked", "api_token", token_id, "{}");
 }
 
