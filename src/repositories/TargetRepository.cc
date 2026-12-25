@@ -65,8 +65,15 @@ Board TargetRepository::create(const Board& b) {
 void TargetRepository::update(const Board& b) {
     auto db = db::get_db_client();
     db->execSqlSync(
-        "UPDATE board SET name=$1,  hostname=$2,  tags=$3::JSONB WHERE id=$4::UUID", 
-        b.name.c_str(),  b.hostname.c_str(),  b.tags_json.c_str(),  b.id.c_str());
+        // An empty value leaves the column as it is.
+        "UPDATE board SET name=COALESCE(NULLIF($1,''),name),"
+        "  hostname=COALESCE(NULLIF($2,''),hostname), model=COALESCE(NULLIF($3,''),model),"
+        "  os_version=COALESCE(NULLIF($4,''),os_version),"
+        "  hal_version=COALESCE(NULLIF($5,''),hal_version),"
+        "  client_version=COALESCE(NULLIF($6,''),client_version),"
+        "  tags=COALESCE(NULLIF($7,'')::JSONB,tags) WHERE id=$8::UUID",
+        b.name.c_str(), b.hostname.c_str(), b.model.c_str(), b.os_version.c_str(),
+        b.hal_version.c_str(), b.client_version.c_str(), b.tags_json.c_str(), b.id.c_str());
 }
 
 void TargetRepository::heartbeat(const std::string& id, const std::string& status) {

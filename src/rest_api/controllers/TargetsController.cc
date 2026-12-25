@@ -81,6 +81,15 @@ void TargetsController::update_board(const drogon::HttpRequestPtr& req,
         b.client_version = (*body)["client_version"].asString();
     }
     std::string user_id = req->getAttributes()->get<std::string>("user_id");
+    const auto board = svc_.get_board();
+    if (!board) {
+        Json::Value err; err["error"] = "not found: no board is registered";
+        auto resp = drogon::HttpResponse::newHttpJsonResponse(err);
+        resp->setStatusCode(drogon::k404NotFound);
+        cb(resp);
+        return;
+    }
+    b.id = board->id;
     svc_.update_board(b, user_id);
     auto updated = svc_.get_board();
     if (updated) {
@@ -95,17 +104,22 @@ void TargetsController::heartbeat(const drogon::HttpRequestPtr& req,
     auto board = svc_.get_board();
     if (board) {
         svc_.heartbeat(board->id, "online");
-        // Optionally update version fields if provided in heartbeat body.
-        auto body = req->getJsonObject();
-        if (body && (!(*body)["hal_version"].isNull() || !(*body)["client_version"].isNull())) {
+        // Store the details the body carries, when they differ from what is known.
+        if (auto body = req->getJsonObject()) {
             Board patch;
+            patch.id             = board->id;
             patch.os_version     = (*body)["os_version"].asString();
             patch.hal_version    = (*body)["hal_version"].asString();
             patch.client_version = (*body)["client_version"].asString();
             patch.hostname       = (*body)["hostname"].asString();
-            // Only update if non-empty to avoid overwriting with empty strings.
-            if (!patch.hal_version.empty() || !patch.client_version.empty()) {
-                svc_.update_board(patch, "heartbeat");
+            const auto differs = [](const std::string& sent, const std::string& known) {
+                return !sent.empty() && sent != known;
+            };
+            if (differs(patch.os_version, board->os_version) ||
+                differs(patch.hal_version, board->hal_version) ||
+                differs(patch.client_version, board->client_version) ||
+                differs(patch.hostname, board->hostname)) {
+                svc_.update_board(patch, "");  // no user: the board reported it
             }
         }
     }
