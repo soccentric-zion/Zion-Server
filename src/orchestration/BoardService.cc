@@ -58,7 +58,7 @@ uint64_t BoardService::connect(const acadia::stream::HelloReport& hello,
         board = targets_.register_board(fresh, "");
     }
     targets_.set_online(board->id, hello.client_version(), hello.hal_version(),
-                        hello.os_version());
+                        hello.os_version(), hello.hostname(), hello.model());
     writer_  = std::move(writer);
     session_ = ++last_session_;
     spdlog::info("board: {} connected", hello.board_id());

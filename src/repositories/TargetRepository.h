@@ -35,7 +35,8 @@ public:
     void heartbeat(const std::string& id, const std::string& status);
     // Marks the board online and records the versions it reports.
     void set_online(const std::string& id, const std::string& client_version,
-                    const std::string& hal_version, const std::string& os_version);
+                    const std::string& hal_version, const std::string& os_version,
+                    const std::string& hostname, const std::string& model);
     void set_offline();
 
     // Update hal_module_inventory.

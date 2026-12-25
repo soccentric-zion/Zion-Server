@@ -28,8 +28,9 @@ void TargetService::heartbeat(const std::string& board_id, const std::string& st
 void TargetService::set_online(const std::string& board_id,
                                const std::string& client_version,
                                const std::string& hal_version,
-                               const std::string& os_version) {
-    target_repo_.set_online(board_id, client_version, hal_version, os_version);
+                               const std::string& os_version,
+                               const std::string& hostname, const std::string& model) {
+    target_repo_.set_online(board_id, client_version, hal_version, os_version, hostname, model);
 }
 
 void TargetService::set_offline() {
