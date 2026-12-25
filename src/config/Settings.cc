@@ -82,6 +82,9 @@ Settings load_settings() {
     s.network.http_listen    = env_str("ZION_HTTP_LISTEN",    "0.0.0.0:8080");
     s.network.metrics_listen = env_str("ZION_METRICS_LISTEN", "0.0.0.0:9100");
     s.network.metrics_enabled = !s.network.metrics_listen.empty();
+    s.network.grpc_tls_cert  = env_str("ZION_GRPC_TLS_CERT", "");
+    s.network.grpc_tls_key   = env_str("ZION_GRPC_TLS_KEY",  "");
+    s.network.grpc_tls_ca    = env_str("ZION_GRPC_TLS_CA",   "");
 
     // Concurrency
     auto hw = std::thread::hardware_concurrency();

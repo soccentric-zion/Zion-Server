@@ -35,7 +35,6 @@
 
 #include <csignal>
 #include <atomic>
-#include <thread>
 
 // ------------------------------------------------------------------
 // Signal handling
@@ -130,19 +129,15 @@ int main() {
     scheduler.start();
     retention.start();
 
-    // --- gRPC Server (in background thread) ---
+    // --- gRPC Server (serves on its own threads) ---
     zion::grpc::ClientServiceImpl client_service{log_svc, board_svc};
     zion::grpc::GrpcServerRunner  grpc_runner{client_service, settings.network};
-
-    std::thread grpc_thread([&] {
-        try {
-            grpc_runner.start();
-        } catch (const std::exception& e) {
-            spdlog::critical("gRPC server error: {}", e.what());
-            g_shutdown = true;
-            drogon::app().quit();
-        }
-    });
+    try {
+        grpc_runner.start();
+    } catch (const std::exception& e) {
+        spdlog::critical("gRPC server error: {}", e.what());
+        return 1;
+    }
 
     // --- Signals ---
     std::signal(SIGINT,  handle_signal);
@@ -170,7 +165,6 @@ int main() {
     scheduler.stop();
     retention.stop();
     grpc_runner.shutdown();
-    if (grpc_thread.joinable()) grpc_thread.join();
 
     spdlog::info("Zion Server stopped");
     return 0;

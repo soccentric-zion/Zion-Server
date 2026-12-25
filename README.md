@@ -89,6 +89,9 @@ cmake --build build/asan
 ``` --- ## Configuration All configuration is via environment variables. See `.env.example` for the full list. | Variable | Default | Description |
 |----------|---------|-------------|
 | `ZION_GRPC_LISTEN` | `0.0.0.0:50051` | gRPC bind address |
+| `ZION_GRPC_TLS_CERT` | *(empty: plaintext)* | PEM certificate file for TLS to the boards |
+| `ZION_GRPC_TLS_KEY` | *(empty)* | PEM private key file for that certificate |
+| `ZION_GRPC_TLS_CA` | *(empty)* | PEM CA file; if set, a board must show a certificate it signed |
 | `ZION_HTTP_LISTEN` | `0.0.0.0:8080` | HTTP bind address |
 | `ZION_DB_HOST` | `localhost` | PostgreSQL host |
 | `ZION_DB_NAME` | `zion` | Database name |

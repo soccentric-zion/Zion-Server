@@ -23,6 +23,11 @@ struct NetworkSettings {
     std::string http_listen    = "0.0.0.0:8080";
     std::string metrics_listen = "0.0.0.0:9100";
     bool        metrics_enabled = true;
+    // PEM files for TLS on the board connection; none of them means plaintext.
+    // With grpc_tls_ca, a board also needs a certificate signed by it.
+    std::string grpc_tls_cert;
+    std::string grpc_tls_key;
+    std::string grpc_tls_ca;
 };
 
 struct ConcurrencySettings {
