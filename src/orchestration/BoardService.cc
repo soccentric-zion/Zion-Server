@@ -36,6 +36,11 @@ std::string encode_test_names(const Json::Value& names) {
 
 }  // namespace
 
+std::string module_id_of(const std::string& wire_id) {
+    const auto slash = wire_id.find('/');
+    return slash == std::string::npos ? "" : wire_id.substr(slash + 1);
+}
+
 BoardService::BoardService(TargetService& targets, RunService& runs,
                            const ModuleRegistry& registry)
     : targets_(targets), runs_(runs), registry_(registry) {}
@@ -81,6 +86,9 @@ Run BoardService::start_run(const Json::Value& spec, const std::string& name,
                                     spec["mode"].asString(), name, user_id);
     // Before sending: results can arrive at once.
     runs_.mark_running(run.id);
+    for (const auto& module : spec["modules"]) {
+        runs_.add_module(run.id, module["module_id"].asString());
+    }
     for (const auto& module : spec["modules"]) {
         if (!send_module(run.id, spec, module)) {
             runs_.complete_run(run.id, "failed", "the board disconnected");
@@ -148,7 +156,7 @@ bool BoardService::on_result_batch(const acadia::stream::TestResultBatch& batch)
             runs_.ingest_test_result(result, run_id, "", mode);
         }
 
-        if (batch.terminal()) runs_.complete_run(run_id, "completed");
+        if (batch.terminal()) runs_.finish_module(run_id, module_id_of(batch.run_id()));
     } catch (const NotFoundError&) {
         // The run was deleted: acknowledge, or the board sends it for ever.
         spdlog::warn("board: results for unknown run_id={} dropped", batch.run_id());

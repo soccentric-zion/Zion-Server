@@ -26,6 +26,9 @@ inline std::string wire_run_id(const std::string& run_id, const std::string& mod
 // (the Client uses "_system" for logs outside a run).
 std::string run_id_of(const std::string& wire_id);
 
+// The module a run_id from the board belongs to; empty if it names none.
+std::string module_id_of(const std::string& wire_id);
+
 class BoardService {
 public:
     // Writes one message to the board's stream; false once the stream is gone.

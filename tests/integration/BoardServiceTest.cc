@@ -133,3 +133,24 @@ TEST_F(BoardRunTest, SendsEveryModuleAndStoresWhatComesBack) {
     EXPECT_TRUE(board.on_result_batch(batch_for("_system/gpio", 1, true,
                                                 hal::common::TEST_STATUS_PASS)));
 }
+
+TEST_F(BoardRunTest, EndsWhenEveryModuleIsDone) {
+    connect();
+    const auto pass = hal::common::TEST_STATUS_PASS;
+
+    const auto run = board.start_run(spec_for({"gpio", "cpu"}), "r", "");
+    board.on_result_batch(batch_for(run.id + "/gpio", 1, true, pass));
+    EXPECT_EQ(runs.get_run(run.id).status, "running");
+    board.on_result_batch(batch_for(run.id + "/cpu", 1, true, pass));
+    EXPECT_EQ(runs.get_run(run.id).status, "completed");
+
+    for (const auto bad : {hal::common::TEST_STATUS_FAIL, hal::common::TEST_STATUS_ERROR,
+                           hal::common::TEST_STATUS_TIMEOUT}) {
+        const auto failing = board.start_run(spec_for({"gpio", "cpu"}), "r", "");
+        board.on_result_batch(batch_for(failing.id + "/gpio", 1, true, bad));
+        EXPECT_EQ(runs.get_run(failing.id).status, "running");
+        board.on_result_batch(batch_for(failing.id + "/cpu", 1, true, pass));
+        EXPECT_EQ(runs.get_run(failing.id).status, "failed") << bad;
+        EXPECT_FALSE(runs.get_run(failing.id).ended_at.empty());
+    }
+}

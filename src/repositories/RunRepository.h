@@ -43,8 +43,15 @@ public:
     void update_status(const std::string& id, const std::string& status,
                        const std::string& error_message = "");
     void set_started(const std::string& id);
-    void set_ended(const std::string& id, const std::string& status,
+    // Ends a run that is still queued, running or paused; false if it was not.
+    bool set_ended(const std::string& id, const std::string& status,
                    const std::string& error_message = "");
+    void add_module(const std::string& run_id, const std::string& module_id);
+    // False if the run has no such unfinished module.
+    bool finish_module(const std::string& run_id, const std::string& module_id);
+    bool has_unfinished_modules(const std::string& run_id);
+    // Any result with status FAIL, ERROR or TIMEOUT.
+    bool has_failed_results(const std::string& run_id);
     void update_notes(const std::string& id, const std::string& notes);
     void update_tags(const std::string& id, const std::string& tags_json);
     void set_baseline(const std::string& id, const std::string& mode);

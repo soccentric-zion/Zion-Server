@@ -104,7 +104,7 @@ std::string RunService::module_badge(const RunModuleSummary& s,
 
 void RunService::complete_run(const std::string& run_id, const std::string& status,
                                const std::string& error) {
-    run_repo_.set_ended(run_id, status, error);
+    if (!run_repo_.set_ended(run_id, status, error)) return;  // already over
     audit_repo_.log("", "run." + status, "run", run_id,
                     error.empty() ? "{}" : R"({"error":")" + error + "\"}");
     spdlog::info("run: {} id={}", status, run_id);
@@ -117,6 +117,20 @@ void RunService::complete_run(const std::string& run_id, const std::string& stat
         notif_repo_.create("run.aborted",
             R"({"run_id":")" + run_id + "\"}");
         audit_repo_.log("", "run.aborted_with_partial_results", "run", run_id, "{}");
+    }
+}
+
+void RunService::add_module(const std::string& run_id, const std::string& module_id) {
+    run_repo_.add_module(run_id, module_id);
+}
+
+void RunService::finish_module(const std::string& run_id, const std::string& module_id) {
+    if (!run_repo_.finish_module(run_id, module_id)) return;
+    if (run_repo_.has_unfinished_modules(run_id)) return;
+    if (run_repo_.has_failed_results(run_id)) {
+        complete_run(run_id, "failed", "some tests did not pass");
+    } else {
+        complete_run(run_id, "completed");
     }
 }
 

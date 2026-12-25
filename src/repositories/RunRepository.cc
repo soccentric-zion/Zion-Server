@@ -106,13 +106,43 @@ void RunRepository::set_started(const std::string& id) {
         "UPDATE runs SET status='running',  started_at=NOW() WHERE id=$1::UUID",  id.c_str());
 }
 
-void RunRepository::set_ended(const std::string& id, const std::string& status,
+bool RunRepository::set_ended(const std::string& id, const std::string& status,
                               const std::string& error_message) {
     auto db = db::get_db_client();
-    db->execSqlSync(
+    auto rows = db->execSqlSync(
         "UPDATE runs SET status=$1,  ended_at=NOW(),  error_message=NULLIF($2,'')"
-        " WHERE id=$3::UUID", 
+        " WHERE id=$3::UUID AND status IN ('queued','running','paused')"
+        " RETURNING id",
         status.c_str(),  error_message.c_str(),  id.c_str());
+    return !rows.empty();
+}
+
+void RunRepository::add_module(const std::string& run_id, const std::string& module_id) {
+    db::get_db_client()->execSqlSync(
+        "INSERT INTO run_modules (run_id, module_id) VALUES ($1::UUID, $2)",
+        run_id.c_str(), module_id.c_str());
+}
+
+bool RunRepository::finish_module(const std::string& run_id, const std::string& module_id) {
+    auto rows = db::get_db_client()->execSqlSync(
+        "UPDATE run_modules SET finished=TRUE"
+        " WHERE run_id=$1::UUID AND module_id=$2 AND NOT finished RETURNING module_id",
+        run_id.c_str(), module_id.c_str());
+    return !rows.empty();
+}
+
+bool RunRepository::has_unfinished_modules(const std::string& run_id) {
+    auto rows = db::get_db_client()->execSqlSync(
+        "SELECT 1 FROM run_modules WHERE run_id=$1::UUID AND NOT finished LIMIT 1",
+        run_id.c_str());
+    return !rows.empty();
+}
+
+bool RunRepository::has_failed_results(const std::string& run_id) {
+    auto rows = db::get_db_client()->execSqlSync(
+        "SELECT 1 FROM results WHERE run_id=$1::UUID AND status IN (2, 3, 4) LIMIT 1",
+        run_id.c_str());
+    return !rows.empty();
 }
 
 void RunRepository::update_notes(const std::string& id, const std::string& notes) {

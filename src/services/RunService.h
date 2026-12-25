@@ -61,6 +61,12 @@ public:
     // Returns "PASS", "FAIL", "ABORTED", or "NEVER" per the spec rules.
     static std::string module_badge(const RunModuleSummary& s, bool module_enabled_in_run);
 
+    // The modules a run waits for.
+    void add_module(const std::string& run_id, const std::string& module_id);
+    // A module is done. When all are, the run becomes completed, or failed if
+    // any test did not pass.
+    void finish_module(const std::string& run_id, const std::string& module_id);
+
     // Finalize the run.
     void complete_run(const std::string& run_id, const std::string& status,
                       const std::string& error = "");
