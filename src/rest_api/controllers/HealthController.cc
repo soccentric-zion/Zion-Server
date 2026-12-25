@@ -1,4 +1,3 @@
-#include <fmt/format.h>
 #include "rest_api/controllers/HealthController.h"
 #include <drogon/HttpResponse.h>
 #include <json/json.h>
@@ -23,7 +22,7 @@ void HealthController::openapi(const drogon::HttpRequestPtr& /*req*/,
   "openapi": "3.1.0",
   "info": {
     "title": "Zion IV&V Server API",
-    "version": "{}",
+    "version": "@VERSION@",
     "description": "REST API for the Zion Independent Validation & Verification server."
   },
   "servers": [{ "url": "/api/v1" }],
@@ -100,7 +99,11 @@ void HealthController::openapi(const drogon::HttpRequestPtr& /*req*/,
 
     auto resp = drogon::HttpResponse::newHttpResponse();
     resp->setContentTypeString("application/json");
-    resp->setBody(fmt::format(fmt::runtime(kSpecTpl), ZION_SERVER_VERSION));
+    // Not a format string: the document is full of braces.
+    std::string spec = kSpecTpl;
+    const std::string mark = "@VERSION@";
+    spec.replace(spec.find(mark), mark.size(), ZION_SERVER_VERSION);
+    resp->setBody(std::move(spec));
     cb(resp);
 }
 

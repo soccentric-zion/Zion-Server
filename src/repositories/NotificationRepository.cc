@@ -34,8 +34,9 @@ std::vector<Notification> NotificationRepository::list(const NotificationFilter&
         "SELECT id, kind, payload::TEXT, read_at::TEXT, created_at::TEXT"
         " FROM notifications";
     if (f.unread_only) sql += " WHERE read_at IS NULL";
-    sql += " ORDER BY created_at DESC LIMIT $1 OFFSET $2";
-    auto rows = db->execSqlSync(sql,  f.limit,  f.offset);
+    sql += " ORDER BY created_at DESC LIMIT " + std::to_string(f.limit) +
+           " OFFSET " + std::to_string(f.offset);
+    auto rows = db->execSqlSync(sql);
     std::vector<Notification> out;
     for (const auto& r : rows) out.push_back(row_to_notif(r));
     return out;
