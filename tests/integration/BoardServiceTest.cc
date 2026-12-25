@@ -171,3 +171,39 @@ TEST_F(BoardRunTest, RefusalFailsTheRunWithTheReason) {
     EXPECT_EQ(runs.get_run(run.id).error_message,
               "cpu: the board refused it: unknown module \"cpu\"");
 }
+
+TEST_F(BoardRunTest, CancelStopsTheBoardAndStaysCancelled) {
+    connect();
+    const auto run = board.start_run(spec_for({"gpio", "cpu"}), "r", "");
+    const auto pass = hal::common::TEST_STATUS_PASS;
+    board.on_result_batch(batch_for(run.id + "/gpio", 1, true, pass));
+    sent.clear();
+
+    board.cancel_run(run.id, "");
+    ASSERT_EQ(sent.size(), 1u);  // gpio had finished already
+    EXPECT_EQ(sent[0].stop_run().run_id(), run.id + "/cpu");
+    EXPECT_EQ(runs.get_run(run.id).status, "cancelled");
+    EXPECT_FALSE(runs.get_run(run.id).ended_at.empty());
+
+    board.on_result_batch(batch_for(run.id + "/cpu", 1, true, hal::common::TEST_STATUS_ABORTED));
+    EXPECT_EQ(runs.get_run(run.id).status, "cancelled");
+    EXPECT_EQ(results(run.id).size(), 2u);
+    EXPECT_THROW(board.cancel_run(run.id, ""), zion::ConflictError);
+}
+
+TEST_F(BoardRunTest, StopsOnReconnectWhatWasCancelledMeanwhile) {
+    connect();
+    const auto run = board.start_run(spec_for({"gpio"}), "r", "");
+    auto* active = hello.add_runs();
+    active->set_run_id(run.id + "/gpio");
+    active->set_state(acadia::stream::RUNNING);
+
+    sent.clear();
+    connect();
+    EXPECT_TRUE(sent.empty());  // still wanted
+
+    runs.cancel_run(run.id, "");  // the stop never reached the board
+    connect();
+    ASSERT_EQ(sent.size(), 1u);
+    EXPECT_EQ(sent[0].stop_run().run_id(), run.id + "/gpio");
+}

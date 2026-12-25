@@ -128,7 +128,7 @@ void RunService::add_module(const std::string& run_id, const std::string& module
 
 void RunService::finish_module(const std::string& run_id, const std::string& module_id) {
     if (!run_repo_.finish_module(run_id, module_id)) return;
-    if (run_repo_.has_unfinished_modules(run_id)) return;
+    if (!run_repo_.unfinished_modules(run_id).empty()) return;
     if (run_repo_.has_failed_results(run_id)) {
         complete_run(run_id, "failed", "some tests did not pass");
     } else {
@@ -136,8 +136,12 @@ void RunService::finish_module(const std::string& run_id, const std::string& mod
     }
 }
 
+std::vector<std::string> RunService::unfinished_modules(const std::string& run_id) {
+    return run_repo_.unfinished_modules(run_id);
+}
+
 void RunService::cancel_run(const std::string& run_id, const std::string& actor_user_id) {
-    run_repo_.update_status(run_id, "cancelled");
+    complete_run(run_id, "cancelled");
     audit_repo_.log(actor_user_id, "run.cancelled", "run", run_id, "{}");
 }
 

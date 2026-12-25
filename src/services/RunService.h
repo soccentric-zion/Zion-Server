@@ -66,6 +66,7 @@ public:
     // A module is done. When all are, the run becomes completed, or failed if
     // any test did not pass.
     void finish_module(const std::string& run_id, const std::string& module_id);
+    std::vector<std::string> unfinished_modules(const std::string& run_id);
 
     // Finalize the run.
     void complete_run(const std::string& run_id, const std::string& status,

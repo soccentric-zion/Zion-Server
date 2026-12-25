@@ -51,6 +51,10 @@ public:
     Run start_run(const Json::Value& spec, const std::string& name,
                   const std::string& user_id);
 
+    // Ends the run as cancelled and tells the board to stop it.
+    // Throws NotFoundError, or ConflictError if the run is already over.
+    void cancel_run(const std::string& run_id, const std::string& user_id);
+
     // Stores the results of one batch. True if the batch may be acknowledged.
     bool on_result_batch(const acadia::stream::TestResultBatch& batch);
 
@@ -58,6 +62,13 @@ public:
     void on_configure_ack(const acadia::stream::ConfigureAck& ack);
 
 private:
+    enum class Command { kStop };
+    bool send_command(const std::string& wire_id, Command command);
+    // To every module of the run that has not finished.
+    void command_run(const std::string& run_id, Command command);
+    // Corrects what the board still runs according to its hello.
+    void reconcile(const acadia::stream::HelloReport& hello);
+
     bool send_module(const std::string& run_id, const Json::Value& spec,
                      const Json::Value& module);
 

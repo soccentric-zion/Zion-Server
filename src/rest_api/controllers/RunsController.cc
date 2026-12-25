@@ -228,9 +228,15 @@ void RunsController::cancel(const drogon::HttpRequestPtr& req,
                               std::function<void(const drogon::HttpResponsePtr&)>&& cb,
                               std::string id) {
     std::string user_id = req->getAttributes()->get<std::string>("user_id");
-    svc_.cancel_run(id, user_id);
-    Json::Value resp; resp["ok"] = true;
-    cb(drogon::HttpResponse::newHttpJsonResponse(resp));
+    try {
+        board_.cancel_run(id, user_id);
+        Json::Value resp; resp["ok"] = true;
+        cb(drogon::HttpResponse::newHttpJsonResponse(resp));
+    } catch (const NotFoundError& e) {
+        cb(error_response(drogon::k404NotFound, e.what()));
+    } catch (const ConflictError& e) {
+        cb(error_response(drogon::k409Conflict, e.what()));
+    }
 }
 
 void RunsController::pause(const drogon::HttpRequestPtr& req,
@@ -378,6 +384,10 @@ void RunsController::remove(const drogon::HttpRequestPtr& req,
                              std::string id) {
     std::string user_id = req->getAttributes()->get<std::string>("user_id");
     try {
+        try {
+            board_.cancel_run(id, user_id);  // the board must not run on
+        } catch (const ConflictError&) {
+        }
         svc_.delete_run(id, user_id);
         Json::Value resp; resp["ok"] = true;
         cb(drogon::HttpResponse::newHttpJsonResponse(resp));

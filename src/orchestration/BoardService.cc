@@ -59,6 +59,7 @@ uint64_t BoardService::connect(const acadia::stream::HelloReport& hello,
     writer_  = std::move(writer);
     session_ = ++last_session_;
     spdlog::info("board: {} connected", hello.board_id());
+    reconcile(hello);
     return session_;
 }
 
@@ -137,6 +138,52 @@ bool BoardService::send_module(const std::string& run_id, const Json::Value& spe
     return writer_(start);
 }
 
+bool BoardService::send_command(const std::string& wire_id, Command command) {
+    if (!writer_) return false;
+    acadia::stream::ServerMessage message;
+    switch (command) {
+    case Command::kStop: message.mutable_stop_run()->set_run_id(wire_id); break;
+    }
+    return writer_(message);
+}
+
+void BoardService::command_run(const std::string& run_id, Command command) {
+    for (const auto& module_id : runs_.unfinished_modules(run_id)) {
+        send_command(wire_run_id(run_id, module_id), command);
+    }
+}
+
+void BoardService::reconcile(const acadia::stream::HelloReport& hello) {
+    for (const auto& active : hello.runs()) {
+        const std::string run_id = run_id_of(active.run_id());
+        if (run_id.empty()) continue;
+        if (active.state() != acadia::stream::RUNNING &&
+            active.state() != acadia::stream::PAUSED) {
+            continue;
+        }
+        std::string status;  // empty: the run was deleted
+        try {
+            status = runs_.get_run(run_id).status;
+        } catch (const NotFoundError&) {
+        }
+        // Cancelled, refused or deleted while the board was away.
+        if (status.empty() || status == "cancelled" || status == "failed") {
+            send_command(active.run_id(), Command::kStop);
+        }
+    }
+}
+
+void BoardService::cancel_run(const std::string& run_id, const std::string& user_id) {
+    std::lock_guard lock{mutex_};
+    if (!util::is_valid_uuid(run_id)) throw NotFoundError("run " + run_id);
+    const std::string status = runs_.get_run(run_id).status;
+    if (status != "queued" && status != "running" && status != "paused") {
+        throw ConflictError("the run is already " + status);
+    }
+    runs_.cancel_run(run_id, user_id);
+    command_run(run_id, Command::kStop);
+}
+
 bool BoardService::on_result_batch(const acadia::stream::TestResultBatch& batch) {
     std::lock_guard lock{mutex_};
     const std::string run_id = run_id_of(batch.run_id());
@@ -179,6 +226,7 @@ void BoardService::on_configure_ack(const acadia::stream::ConfigureAck& ack) {
         if (run_id.empty()) throw NotFoundError("run " + ack.run_id());
         runs_.get_run(run_id);
         runs_.complete_run(run_id, "failed", reason);
+        command_run(run_id, Command::kStop);
     } catch (const std::exception& e) {
         spdlog::warn("board: refusal not recorded: {}", e.what());
     }

@@ -131,11 +131,14 @@ bool RunRepository::finish_module(const std::string& run_id, const std::string& 
     return !rows.empty();
 }
 
-bool RunRepository::has_unfinished_modules(const std::string& run_id) {
+std::vector<std::string> RunRepository::unfinished_modules(const std::string& run_id) {
     auto rows = db::get_db_client()->execSqlSync(
-        "SELECT 1 FROM run_modules WHERE run_id=$1::UUID AND NOT finished LIMIT 1",
+        "SELECT module_id FROM run_modules WHERE run_id=$1::UUID AND NOT finished"
+        " ORDER BY module_id",
         run_id.c_str());
-    return !rows.empty();
+    std::vector<std::string> out;
+    for (const auto& r : rows) out.push_back(r[0].as<std::string>());
+    return out;
 }
 
 bool RunRepository::has_failed_results(const std::string& run_id) {
