@@ -29,7 +29,7 @@
 
 #include "orchestration/RunManager.h"
 #include "orchestration/Scheduler.h"
-#include "orchestration/TargetHeartbeat.h"
+#include "orchestration/BoardService.h"
 #include "orchestration/OtaOrchestrator.h"
 #include "orchestration/RetentionScheduler.h"
 
@@ -114,7 +114,7 @@ int main() {
     // --- Orchestration ---
     zion::orchestration::RunManager      run_mgr{run_svc, log_svc, notif_svc};
     zion::orchestration::Scheduler       scheduler{schedule_svc, run_svc};
-    zion::orchestration::TargetHeartbeat heartbeat{target_svc};
+    zion::orchestration::BoardService    board_svc{target_svc};
     zion::orchestration::OtaOrchestrator ota_orch{ota_svc};
     zion::RetentionScheduler             retention{run_svc};
 
@@ -126,14 +126,14 @@ int main() {
         }
     }
 
+    target_svc.set_offline();  // no board is connected yet
     scheduler.start();
-    heartbeat.start();
     ota_orch.start();
     retention.start();
 
     // --- gRPC Server (in background thread) ---
     zion::grpc::HalServiceImpl    hal_service{run_svc, log_svc, mod_svc, settings};
-    zion::grpc::ClientServiceImpl client_service{run_svc, log_svc};
+    zion::grpc::ClientServiceImpl client_service{run_svc, log_svc, board_svc};
     zion::grpc::GrpcServerRunner  grpc_runner{hal_service, client_service, settings.network};
 
     std::thread grpc_thread([&] {
@@ -170,7 +170,6 @@ int main() {
     // --- Shutdown ---
     spdlog::info("Shutting down...");
     scheduler.stop();
-    heartbeat.stop();
     retention.stop();
     ota_orch.stop();
     grpc_runner.shutdown();

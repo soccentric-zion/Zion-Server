@@ -12,6 +12,7 @@
 //     the reader thread enqueues work items and blocks only when the queue is full.
 
 #include "services/RunService.h"
+#include "orchestration/BoardService.h"
 #include "services/LogService.h"
 #include "grpc_server/StreamBackpressure.h"
 
@@ -31,7 +32,8 @@ namespace zion::grpc {
 class ClientServiceImpl final
     : public acadia::stream::ClientService::Service {
 public:
-    ClientServiceImpl(RunService& run_svc, LogService& log_svc);
+    ClientServiceImpl(RunService& run_svc, LogService& log_svc,
+                      orchestration::BoardService& board);
 
     ::grpc::Status Connect(
         ::grpc::ServerContext*                                                    ctx,
@@ -49,6 +51,7 @@ private:
 
     RunService& run_svc_;
     LogService& log_svc_;
+    orchestration::BoardService& board_;
 
     // Process a single TestResultBatch, enqueue each sample for DB write.
     void handle_result_batch(

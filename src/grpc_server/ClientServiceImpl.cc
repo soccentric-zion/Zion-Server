@@ -6,16 +6,18 @@
 
 #include <spdlog/spdlog.h>
 
-#include <thread>
 #include <chrono>
+#include <mutex>
+#include <thread>
 
 namespace zion::grpc {
 
 // Queue capacity: 1024 work items.  Each item holds a single TestResult.
 static constexpr std::size_t kQueueCapacity = 1024;
 
-ClientServiceImpl::ClientServiceImpl(RunService& run_svc, LogService& log_svc)
-    : run_svc_(run_svc), log_svc_(log_svc) {}
+ClientServiceImpl::ClientServiceImpl(RunService& run_svc, LogService& log_svc,
+                                     orchestration::BoardService& board)
+    : run_svc_(run_svc), log_svc_(log_svc), board_(board) {}
 
 // ── Handle a TestResultBatch ──────────────────────────────────────────────────
 
@@ -90,7 +92,13 @@ void ClientServiceImpl::handle_log_batch(const acadia::stream::LogBatch& batch) 
                                 acadia::stream::ClientMessage>* stream) {
 
     BoundedQueue<IngestWork> queue{kQueueCapacity};
-    std::atomic<bool> writer_ok{true};
+    // The board service writes from REST threads while this thread sends acks.
+    std::mutex write_mutex;
+    auto write = [stream, &write_mutex](const acadia::stream::ServerMessage& m) {
+        std::lock_guard lock{write_mutex};
+        return stream->Write(m);
+    };
+    uint64_t session = 0;
 
     // DB writer thread: drains the queue and persists results.
     std::thread writer_thread{[&] {
@@ -115,6 +123,7 @@ void ClientServiceImpl::handle_log_batch(const acadia::stream::LogBatch& batch) 
             const auto& hello = msg.hello();
             spdlog::info("client_svc: HelloReport board_id={} client_ver={}",
                          hello.board_id(), hello.client_version());
+            session = board_.connect(hello, write);
             break;
         }
 
@@ -127,7 +136,7 @@ void ClientServiceImpl::handle_log_batch(const acadia::stream::LogBatch& batch) 
             auto* ack = ack_msg.mutable_batch_ack();
             ack->set_run_id(batch.run_id());
             ack->set_batch_seq(batch.batch_seq());
-            if (!stream->Write(ack_msg)) {
+            if (!write(ack_msg)) {
                 spdlog::warn("client_svc: failed to send BatchAck run_id={}", batch.run_id());
             }
 
@@ -149,14 +158,15 @@ void ClientServiceImpl::handle_log_batch(const acadia::stream::LogBatch& batch) 
             auto* ack = ack_msg.mutable_log_batch_ack();
             ack->set_run_id(batch.run_id());
             ack->set_batch_seq(batch.batch_seq());
-            if (!stream->Write(ack_msg)) {
+            if (!write(ack_msg)) {
                 spdlog::warn("client_svc: failed to send LogBatchAck run_id={}", batch.run_id());
             }
             break;
         }
 
         case acadia::stream::ClientMessage::kStateReport: {
-            // Log heartbeat; no response required.
+            // Heartbeat; no response required.
+            board_.heartbeat(session);
             spdlog::debug("client_svc: StateReport board_id={}",
                           msg.state_report().board_id());
             break;
@@ -176,6 +186,8 @@ void ClientServiceImpl::handle_log_batch(const acadia::stream::LogBatch& batch) 
             break;
         }
     }
+
+    board_.disconnect(session);
 
     // Close the queue and wait for writer thread to flush.
     queue.close();

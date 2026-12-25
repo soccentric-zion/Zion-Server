@@ -76,6 +76,22 @@ void TargetRepository::heartbeat(const std::string& id, const std::string& statu
         status.c_str(),  id.c_str());
 }
 
+void TargetRepository::set_online(const std::string& id,
+                                  const std::string& client_version,
+                                  const std::string& hal_version,
+                                  const std::string& os_version) {
+    auto db = db::get_db_client();
+    db->execSqlSync(
+        "UPDATE board SET status='online', last_seen=NOW(),"
+        "  client_version=NULLIF($1,''), hal_version=NULLIF($2,''),"
+        "  os_version=NULLIF($3,'') WHERE id=$4::UUID",
+        client_version.c_str(), hal_version.c_str(), os_version.c_str(), id.c_str());
+}
+
+void TargetRepository::set_offline() {
+    db::get_db_client()->execSqlSync("UPDATE board SET status='offline'");
+}
+
 void TargetRepository::update_inventory(const std::string& id,
                                         const std::string& inventory_json) {
     auto db = db::get_db_client();

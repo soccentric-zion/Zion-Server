@@ -25,6 +25,17 @@ void TargetService::heartbeat(const std::string& board_id, const std::string& st
     target_repo_.heartbeat(board_id, status);
 }
 
+void TargetService::set_online(const std::string& board_id,
+                               const std::string& client_version,
+                               const std::string& hal_version,
+                               const std::string& os_version) {
+    target_repo_.set_online(board_id, client_version, hal_version, os_version);
+}
+
+void TargetService::set_offline() {
+    target_repo_.set_offline();
+}
+
 void TargetService::update_inventory(const std::string& board_id,
                                       const std::string& inventory_json) {
     target_repo_.update_inventory(board_id, inventory_json);
