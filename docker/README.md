@@ -22,7 +22,7 @@ chmod +x build.sh
 | `docker-compose.dev.yml` | Full dev stack (app + PostgreSQL) |
 | `build.sh` | Auto-detecting build script |
 | `Dockerfile` | ARM64-specific (Zynq UltraScale+) |
-| `Dockerfile.server` | x86_64-specific (legacy) | ## Platform Support The **unified** approach (`Dockerfile.unified` + `build.sh`) automatically works on: - **x86_64** (Intel/AMD) — most desktops, servers, CI
+| `Dockerfile.server` | x86_64 build used by `make build` and `make test`; its `runtime` target is the server image of `deploy/compose.yaml` | ## Platform Support The **unified** approach (`Dockerfile.unified` + `build.sh`) automatically works on: - **x86_64** (Intel/AMD) — most desktops, servers, CI
 - **ARM64** (aarch64) — Zynq UltraScale+, Apple Silicon, AWS Graviton No manual platform selection needed! ## Architecture Auto-Detection The build script detects your architecture: ```bash
 $ ./build.sh
 Building Zion Docker image Architecture: x86_64 Platform: linux/amd64 Image: zion-dev:amd64
@@ -65,4 +65,3 @@ docker compose -f docker-compose.dev.yml down
 # GitHub Actions example
 - name: Build Docker image run: | docker buildx build \ --platform linux/amd64 \ --build-arg UID=1000 \ --build-arg GID=1000 \ -f docker/Dockerfile.unified \ -t zion-server:${{ github.sha }} \ .
 ``` ## Legacy Files - `Dockerfile` — Old ARM64-only build (kept for reference)
-- `Dockerfile.server` — Old x86_64-only build (kept for reference)
