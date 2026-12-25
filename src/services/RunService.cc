@@ -268,6 +268,14 @@ void RunService::delete_run(const std::string& run_id,
     audit_repo_.log(actor_user_id, "run.deleted", "run", run_id, "{}");
 }
 
+std::vector<std::string> RunService::expired_runs(int days) {
+    return run_repo_.expired(days);
+}
+
+std::vector<std::pair<std::string, int>> RunService::trim_results(int max_results) {
+    return run_repo_.trim_results(max_results);
+}
+
 int RunService::reconcile_stale_runs() {
     int count = 0;
     for (const char* status : {"queued", "running", "paused"}) {

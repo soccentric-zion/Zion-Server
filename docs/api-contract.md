@@ -106,3 +106,10 @@ rule and run, shown by `GET /notifications`.
 
 `GET /runs/{id}/results` lists the oldest first; with `order=desc`, the newest
 first. `limit` and `offset` count in that order.
+
+## Retention
+
+`GET`/`PUT /settings/retention`: `retention_days` and `max_run_results`, 0 meaning
+no limit. A daily clean-up deletes runs that ended before that many days ago and
+the oldest results of runs that hold more than the limit. Baselines and
+unfinished runs are kept.

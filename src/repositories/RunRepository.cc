@@ -147,6 +147,40 @@ bool RunRepository::has_modules(const std::string& run_id) {
     return !rows.empty();
 }
 
+namespace {
+// What the clean-up may touch. Numbers are inlined: they are ints.
+const std::string kRemovable =
+    "runs.status IN ('completed','failed','cancelled') AND NOT runs.baseline_flag";
+}  // namespace
+
+std::vector<std::string> RunRepository::expired(int days) {
+    auto rows = db::get_db_client()->execSqlSync(
+        "SELECT id FROM runs WHERE " + kRemovable +
+        " AND COALESCE(ended_at, created_at) < NOW() - INTERVAL '1 day' * " +
+        std::to_string(days));
+    std::vector<std::string> ids;
+    for (const auto& r : rows) ids.push_back(r["id"].as<std::string>());
+    return ids;
+}
+
+std::vector<std::pair<std::string, int>> RunRepository::trim_results(int keep) {
+    auto rows = db::get_db_client()->execSqlSync(
+        "WITH old AS ("
+        "  SELECT id, run_id FROM ("
+        "    SELECT results.id, results.run_id, row_number() OVER ("
+        "      PARTITION BY results.run_id ORDER BY results.timestamp DESC, results.id DESC) AS n"
+        "    FROM results JOIN runs ON runs.id = results.run_id"
+        "    WHERE results.parent_id IS NULL AND " + kRemovable +
+        "  ) numbered WHERE n > " + std::to_string(keep) +
+        "), gone AS (DELETE FROM results WHERE id IN (SELECT id FROM old)) "
+        "SELECT run_id, COUNT(*) AS removed FROM old GROUP BY run_id");
+    std::vector<std::pair<std::string, int>> out;
+    for (const auto& r : rows) {
+        out.emplace_back(r["run_id"].as<std::string>(), r["removed"].as<int>());
+    }
+    return out;
+}
+
 bool RunRepository::has_failed_results(const std::string& run_id) {
     auto rows = db::get_db_client()->execSqlSync(
         "SELECT 1 FROM results WHERE run_id=$1::UUID AND status IN (2, 3, 4) LIMIT 1",

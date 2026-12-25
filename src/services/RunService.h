@@ -125,6 +125,11 @@ public:
     // board's hello says what became of them. Returns how many were settled.
     int reconcile_stale_runs();
 
+    // For the clean-up. Neither includes baselines or unfinished runs.
+    std::vector<std::string> expired_runs(int days);
+    // Removes the oldest results beyond max_results per run; {run, removed}.
+    std::vector<std::pair<std::string, int>> trim_results(int max_results);
+
 private:
     RunRepository        run_repo_;
     ResultRepository     result_repo_;

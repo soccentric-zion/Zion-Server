@@ -2,8 +2,9 @@
 // rest_api/controllers/SettingsController.h — manages runtime-mutable server
 // settings (data retention, etc.).  Backed by the app_settings DB table.
 
+#include "repositories/SettingsRepository.h"
+
 #include <drogon/HttpController.h>
-#include <drogon/orm/DbClient.h>
 
 namespace zion::rest {
 
@@ -19,6 +20,9 @@ public:
 
     void put_retention(const drogon::HttpRequestPtr& req,
                        std::function<void(const drogon::HttpResponsePtr&)>&& cb);
+
+private:
+    SettingsRepository settings_;
 };
 
 }  // namespace zion::rest

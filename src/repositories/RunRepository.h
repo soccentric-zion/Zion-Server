@@ -51,6 +51,11 @@ public:
     bool finish_module(const std::string& run_id, const std::string& module_id);
     std::vector<std::string> unfinished_modules(const std::string& run_id);
     bool has_modules(const std::string& run_id);
+    // Finished runs, baselines left out, that ended more than days ago.
+    std::vector<std::string> expired(int days);
+    // Of the same kind of run, removes the oldest results (with their subtests)
+    // beyond keep; returns {run id, results removed}.
+    std::vector<std::pair<std::string, int>> trim_results(int keep);
     // Any result with status FAIL, ERROR or TIMEOUT.
     bool has_failed_results(const std::string& run_id);
     void update_notes(const std::string& id, const std::string& notes);
