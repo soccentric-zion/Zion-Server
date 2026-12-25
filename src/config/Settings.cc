@@ -115,9 +115,6 @@ Settings load_settings() {
     s.smtp.from     = env_str("ZION_SMTP_FROM",     "zion@localhost");
     s.smtp.tls      = env_bool("ZION_SMTP_TLS",     true);
 
-    // OTA
-    s.ota.storage_path     = env_str("ZION_OTA_STORAGE_PATH",    "/var/lib/zion/ota");
-    s.ota.signing_key_path = env_str("ZION_OTA_SIGNING_KEY_PATH", "");
 
     // Misc
     s.log_level        = env_str("ZION_LOG_LEVEL",           "info");

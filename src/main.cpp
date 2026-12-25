@@ -15,7 +15,6 @@
 #include "services/ConfigService.h"
 #include "services/TemplateService.h"
 #include "services/ScheduleService.h"
-#include "services/OtaService.h"
 #include "services/NotificationService.h"
 #include "services/ThresholdService.h"
 #include "services/AnomalyService.h"
@@ -29,7 +28,6 @@
 #include "orchestration/RunManager.h"
 #include "orchestration/Scheduler.h"
 #include "orchestration/BoardService.h"
-#include "orchestration/OtaOrchestrator.h"
 #include "orchestration/RetentionScheduler.h"
 
 #include <spdlog/spdlog.h>
@@ -104,7 +102,6 @@ int main() {
     zion::ConfigService        config_svc;
     zion::TemplateService      template_svc;
     zion::ScheduleService      schedule_svc;
-    zion::OtaService           ota_svc{settings.ota};
     zion::NotificationService  notif_svc{settings.smtp};
     zion::ThresholdService     threshold_svc;
     zion::AnomalyService       anomaly_svc;
@@ -121,7 +118,6 @@ int main() {
     zion::orchestration::RunManager      run_mgr{run_svc, log_svc, notif_svc};
     zion::orchestration::Scheduler       scheduler{schedule_svc, run_svc};
     zion::orchestration::BoardService    board_svc{target_svc, run_svc, registry};
-    zion::orchestration::OtaOrchestrator ota_orch{ota_svc};
     zion::RetentionScheduler             retention{run_svc};
 
     // Reconcile any runs that were left in 'running'/'queued' state from a previous crash.
@@ -134,7 +130,6 @@ int main() {
 
     target_svc.set_offline();  // no board is connected yet
     scheduler.start();
-    ota_orch.start();
     retention.start();
 
     // --- gRPC Server (in background thread) ---
@@ -165,7 +160,6 @@ int main() {
                                         config_svc,
                                         template_svc,
                                         schedule_svc,
-                                        ota_svc,
                                         notif_svc,
                                         compare_svc,
                                         board_svc);
@@ -177,7 +171,6 @@ int main() {
     spdlog::info("Shutting down...");
     scheduler.stop();
     retention.stop();
-    ota_orch.stop();
     grpc_runner.shutdown();
     if (grpc_thread.joinable()) grpc_thread.join();
 

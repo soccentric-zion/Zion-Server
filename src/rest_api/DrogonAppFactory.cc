@@ -8,7 +8,6 @@
 #include "rest_api/controllers/ModulesController.h"
 #include "rest_api/controllers/TargetsController.h"
 #include "rest_api/controllers/ConfigsController.h"
-#include "rest_api/controllers/OtaController.h"
 #include "rest_api/controllers/NotificationsController.h"
 #include "rest_api/controllers/SchedulesController.h"
 #include "rest_api/controllers/TemplatesController.h"
@@ -30,7 +29,6 @@ void configure_drogon_app(const Settings&      settings,
                            ConfigService&       config_svc,
                            TemplateService&     template_svc,
                            ScheduleService&     schedule_svc,
-                           OtaService&          ota_svc,
                            NotificationService& notif_svc,
                            CompareService&      cmp_svc,
                            orchestration::BoardService& board_svc) {
@@ -53,7 +51,6 @@ void configure_drogon_app(const Settings&      settings,
     app.registerController(std::make_shared<ModulesController>(mod_svc, run_svc, cmp_svc));
     app.registerController(std::make_shared<TargetsController>(target_svc));
     app.registerController(std::make_shared<ConfigsController>(config_svc));
-    app.registerController(std::make_shared<OtaController>(ota_svc));
     app.registerController(std::make_shared<NotificationsController>(notif_svc));
     app.registerController(std::make_shared<SchedulesController>(schedule_svc));
     app.registerController(std::make_shared<TemplatesController>(template_svc));

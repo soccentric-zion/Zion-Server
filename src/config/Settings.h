@@ -53,11 +53,6 @@ struct SmtpSettings {
     bool        tls      = true;
 };
 
-struct OtaSettings {
-    std::string storage_path    = "/var/lib/zion/ota";
-    std::string signing_key_path;   // empty = skip signature verification
-};
-
 struct Settings {
     DbSettings          db;
     NetworkSettings     network;
@@ -65,7 +60,6 @@ struct Settings {
     BackpressureSettings backpressure;
     AuthSettings        auth;
     SmtpSettings        smtp;
-    OtaSettings         ota;
     std::string         log_level       = "info";
     uint32_t            shutdown_timeout = 30;  // seconds
     std::string         registry_path   = "../protos/registry/modules.yaml";

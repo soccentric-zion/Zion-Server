@@ -11,7 +11,6 @@
 #include "services/ConfigService.h"
 #include "services/TemplateService.h"
 #include "services/ScheduleService.h"
-#include "services/OtaService.h"
 #include "services/NotificationService.h"
 #include "services/CompareService.h"
 
@@ -30,7 +29,6 @@ void configure_drogon_app(const Settings&          settings,
                            ConfigService&           config_svc,
                            TemplateService&         template_svc,
                            ScheduleService&         schedule_svc,
-                           OtaService&              ota_svc,
                            NotificationService&     notif_svc,
                            CompareService&          cmp_svc,
                            orchestration::BoardService& board_svc);

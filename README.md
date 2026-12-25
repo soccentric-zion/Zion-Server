@@ -21,7 +21,6 @@ Zion-Server is the central local orchestration and data-collection backend for t
 | 7 | REST API controllers and auth | Implemented | Test target exists; endpoint breadth unknown | [ ] Manual verification required |
 | 8 | Run/result/log repositories | Implemented | Repository tests not confirmed | [ ] Manual verification required |
 | 9 | Scheduling and run orchestration | Partial | Coverage unknown | [ ] Manual verification required |
-| 10 | OTA storage and orchestration | Partial | Coverage unknown | [ ] Manual verification required |
 | 11 | SSE live log tails and notifications | Partial | Coverage unknown | [ ] Manual verification required |
 | 12 | Module registry and target heartbeat | Implemented | Integration status unknown | [ ] Manual verification required |
 | 13 | CI, Docker, and protobuf scripts | Implemented | CI not executed in this scan | [ ] Manual verification required |
@@ -46,7 +45,6 @@ The retained server guide below contains the repository's extended architecture,
 # Zion Server The **Zion Server** is the central orchestration and data-collection backend for the Zion IV&V (Independent Validation & Verification) tool suite. It exposes: - A **gRPC service** (`acadia.stream.ClientService`) on which the board's Client receives runs and returns results and logs.
 - A **REST/HTTP API** (`/api/v1`) for the Web UI and external tooling.
 - A **PostgreSQL** backend with versioned migrations.
-- **OTA firmware upgrade** orchestration.
 - **Prometheus metrics** (optional). --- ## 🚀 Quick Start (Docker — Recommended) **The easiest and most reliable way** to get started on any machine: ```bash
 cd docker
 ./setup.sh
@@ -99,7 +97,6 @@ cmake --build build/asan
 | `ZION_SESSION_SECRET` | *(required, ≥32 chars)* | Session signing key |
 | `ZION_ADMIN_PASSWORD` | *(required on first start, ≥8 chars)* | Password of the `admin` account, created when the database has no users |
 | `ZION_REGISTRY_PATH` | the `share/zion/modules.yaml` shipped with the server | Module list; the server does not start without it |
-| `ZION_OTA_STORAGE_PATH` | `/var/zion/ota` | OTA artifact directory |
 | `ZION_LOG_LEVEL` | `info` | Log level (trace/debug/info/warn/error) | --- ## Module Registry Modules are declared in a YAML file (path set by `ZION_REGISTRY_PATH`): ```yaml
 modules: - id: "com.example.temperature" name: "Temperature Monitor" description: "Reads temperature from sensor A" version: "1.2.0" result_type_url: "type.googleapis.com/zion.TempResult" config_type_url: "type.googleapis.com/zion.TempConfig" modes: ["single_shot", "monitoring"]
 ``` --- ## Database Migrations SQL migration files live in `migrations/`. They are applied automatically at startup in alphabetical order. Migrations are idempotent (tracked in `schema_migrations`). To add a new migration, create `migrations/NNNN_description.sql`. --- ## API Every path except `/api/v1/health`, `/api/v1/openapi.json` and `/api/v1/auth/login` needs `Authorization: Bearer <token>`. See [docs/api-contract.md](docs/api-contract.md).
@@ -116,8 +113,6 @@ modules: - id: "com.example.temperature" name: "Temperature Monitor" description
 | GET | `/api/v1/runs/{id}/logs/tail` | SSE live log tail |
 | GET | `/api/v1/target` | Get board info |
 | POST | `/api/v1/target/heartbeat` | Board heartbeat |
-| POST | `/api/v1/ota/upload` | Upload OTA artifact |
-| POST | `/api/v1/ota/{id}/trigger` | Trigger OTA upgrade | --- ## Decisions Log | Decision | Rationale |
 |----------|-----------|
 | gRPC sync API for unary, streaming wait-loop | Simpler than async CQ for initial impl; async CQ adds complexity without benefit at this scale |
 | Drogon for REST | Built-in PG ORM, async, WebSocket, SSE, session management |

@@ -90,9 +90,6 @@ void HealthController::openapi(const drogon::HttpRequestPtr& /*req*/,
                              "delete": { "summary": "Delete alert rule", "operationId": "deleteAlert", "responses": { "204": { "description": "Deleted" } } } },
     "/notifications":      { "get": { "summary": "List notifications", "operationId": "listNotifications", "responses": { "200": { "description": "Notifications" } } } },
     "/notifications/{id}/read": { "post": { "summary": "Mark read", "operationId": "markRead", "responses": { "200": { "description": "Marked" } } } },
-    "/ota/status":         { "get": { "summary": "OTA status", "operationId": "otaStatus", "responses": { "200": { "description": "OTA state" } } } },
-    "/ota/upload":         { "post": { "summary": "Upload OTA image", "operationId": "otaUpload", "responses": { "200": { "description": "Upload initiated" } } } },
-    "/ota/apply":          { "post": { "summary": "Apply OTA update", "operationId": "otaApply", "responses": { "200": { "description": "Applied" } } } },
     "/backup":             { "post": { "summary": "Database backup (admin)", "operationId": "backup", "responses": { "200": { "description": "pg_dump stream" } } } }
   }
 })openapi";
