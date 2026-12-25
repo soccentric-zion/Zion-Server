@@ -174,9 +174,21 @@ docker-build-server: docker-image-server ## Build Zion Server (x86) with Docker/
 		cmake -GNinja -DBUILD_TESTS=ON $(DOCKER_SERVER_SRC_DIR); \
 	fi && cd $(DOCKER_SERVER_BUILD_DIR) && ninja -j$(DOCKER_JOBS)"
 
-docker-test-server: docker-build-server ## Run server unit tests in Docker (x86)
-	@echo "Running Zion Server unit tests in Docker (x86)..."
-	$(DOCKER_SERVER_RUN) "cd $(DOCKER_SERVER_BUILD_DIR) && ctest --output-on-failure"
+# The tests get a throwaway PostgreSQL on their own network, removed afterwards.
+TEST_DB ?= zion-test-db-$(shell id -u)
+
+docker-test-server: docker-build-server ## Run server tests in Docker (x86)
+	@echo "Running Zion Server tests in Docker (x86)..."
+	@set -e; \
+	trap 'docker rm -f $(TEST_DB) >/dev/null 2>&1; docker network rm $(TEST_DB) >/dev/null 2>&1' EXIT; \
+	docker network create $(TEST_DB) >/dev/null; \
+	docker run -d --name $(TEST_DB) --network $(TEST_DB) -e POSTGRES_USER=zion \
+		-e POSTGRES_DB=zion -e POSTGRES_PASSWORD=zion_test postgres:16-alpine >/dev/null; \
+	until docker exec $(TEST_DB) pg_isready -h 127.0.0.1 -U zion >/dev/null 2>&1; do sleep 1; done; \
+	docker run --rm --init --platform linux/amd64 --network $(TEST_DB) \
+		-e ZION_TEST_DB_HOST=$(TEST_DB) -e ZION_TEST_DB_PASSWORD=zion_test \
+		-v $(Zion_ROOT):/workspace -w $(DOCKER_SERVER_BUILD_DIR) $(DOCKER_SERVER_IMAGE) \
+		ctest --output-on-failure
 
 docker-clean-server: docker-image-server ## Clean server Docker build artifacts
 	@echo "Cleaning Zion Server Docker build directory..."
