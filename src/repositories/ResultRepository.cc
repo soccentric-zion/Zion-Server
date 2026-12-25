@@ -5,6 +5,10 @@
 #include <drogon/orm/DbClient.h>
 #include <spdlog/spdlog.h>
 
+#include <future>
+#include <memory>
+#include <stdexcept>
+
 #include <sstream>
 
 namespace zion {
@@ -53,7 +57,31 @@ static const char* SELECT_COLS =
 // ── insert ───────────────────────────────────────────────────────────────────
 
 Result ResultRepository::insert(const Result& r) {
-    auto db = db::get_db_client();
+    return insert(db::get_db_client(), r);
+}
+
+std::optional<std::vector<Result>> ResultRepository::insert_batch(
+    const std::string& run_id, const std::string& module_id, int64_t batch_seq,
+    const std::vector<Result>& results) {
+    auto committed = std::make_shared<std::promise<bool>>();
+    auto done = committed->get_future();
+    std::vector<Result> saved;
+    {
+        // Rolled back by Drogon if any statement throws.
+        drogon::orm::DbClientPtr tx = db::get_db_client()->newTransaction(
+            [committed](bool ok) { committed->set_value(ok); });
+        const auto fresh = tx->execSqlSync(
+            "INSERT INTO result_batches (run_id, module_id, batch_seq)"
+            " VALUES ($1::UUID, $2, $3::BIGINT) ON CONFLICT DO NOTHING RETURNING batch_seq",
+            run_id.c_str(), module_id.c_str(), batch_seq);
+        if (fresh.empty()) return std::nullopt;
+        for (const auto& r : results) saved.push_back(insert(tx, r));
+    }  // commits here
+    if (!done.get()) throw std::runtime_error("storing the batch failed");
+    return saved;
+}
+
+Result ResultRepository::insert(const drogon::orm::DbClientPtr& db, const Result& r) {
 
     // Bound as binary: a protobuf payload may contain zero bytes.
     std::optional<std::vector<char>> payload;
@@ -103,13 +131,13 @@ Result ResultRepository::insert(const Result& r) {
         if (child.module_id.empty())      child.module_id      = saved.module_id;
         if (child.module_version.empty()) child.module_version = saved.module_version;
         if (child.mode.empty())           child.mode           = saved.mode;
-        insert(child);   // recursive
+        insert(db, child);   // recursive
     }
 
     // Keep the in-memory subtests populated so callers can inspect them.
     saved.subtests = r.subtests;
 
-    upsert_run_summary(saved.run_id, saved.module_id, saved.test_id,
+    upsert_run_summary(db, saved.run_id, saved.module_id, saved.test_id,
                        saved.status, saved.severity, saved.timestamp);
 
     return saved;
@@ -372,13 +400,13 @@ std::vector<Result> ResultRepository::get_subtests(const std::string& parent_id)
 
 // ── upsert_run_summary ───────────────────────────────────────────────────────
 
-void ResultRepository::upsert_run_summary(const std::string& run_id,
+void ResultRepository::upsert_run_summary(const drogon::orm::DbClientPtr& db,
+                                            const std::string& run_id,
                                             const std::string& module_id,
                                             const std::string& test_id,
                                             int16_t status,
                                             int16_t severity,
                                             const std::string& timestamp) {
-    auto db = db::get_db_client();
     db->execSqlSync(
         "INSERT INTO run_summaries"
         " (run_id, module_id, test_id, last_status, last_severity, last_timestamp, result_count)"

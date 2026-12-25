@@ -1,5 +1,7 @@
 #pragma once
 // repositories/ResultRepository.h
+#include <drogon/orm/DbClient.h>
+
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -104,6 +106,13 @@ public:
     // parent_id = inserted_id in the same transaction.
     Result insert(const Result& r);
 
+    // Stores all results of one batch from the board, or none. Returns the
+    // stored rows; empty optional if this batch was stored before.
+    std::optional<std::vector<Result>> insert_batch(const std::string& run_id,
+                                                    const std::string& module_id,
+                                                    int64_t batch_seq,
+                                                    const std::vector<Result>& results);
+
     std::optional<Result> find_by_id(const std::string& id);
     std::vector<Result>   list(const ResultFilter& f);
 
@@ -136,8 +145,13 @@ public:
     // Lazy subtest fetch: returns direct children of a result (one level only).
     std::vector<Result> get_subtests(const std::string& parent_id);
 
+private:
+    // insert() on the given connection or transaction.
+    Result insert(const drogon::orm::DbClientPtr& db, const Result& r);
+
     // Upsert run_summaries for a result.  Called after every insert.
-    void upsert_run_summary(const std::string& run_id,
+    void upsert_run_summary(const drogon::orm::DbClientPtr& db,
+                             const std::string& run_id,
                              const std::string& module_id,
                              const std::string& test_id,
                              int16_t status,

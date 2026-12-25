@@ -236,3 +236,27 @@ TEST_F(BoardRunTest, PauseAndResumeReachTheBoard) {
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_EQ(sent[0].resume_run().run_id(), run.id + "/gpio");
 }
+
+TEST_F(BoardRunTest, ABatchIsStoredOnceAndWhole) {
+    connect();
+    const auto run = board.start_run(spec_for({"gpio"}), "r", "");
+    auto batch = batch_for(run.id + "/gpio", 1, true, hal::common::TEST_STATUS_PASS);
+    hal::common::TestResult second;
+    second.set_module_id("gpio");
+    second.set_test_id("boom");
+    second.mutable_output()->set_status(hal::common::TEST_STATUS_PASS);
+    batch.add_samples()->mutable_payload()->PackFrom(second);
+
+    // The second result cannot be saved: nothing is, and there is no ack.
+    auto db = zion::db::get_db_client();
+    db->execSqlSync("ALTER TABLE results ADD CONSTRAINT no_boom CHECK (test_id <> 'boom')");
+    EXPECT_FALSE(board.on_result_batch(batch));
+    EXPECT_TRUE(results(run.id).empty());
+    EXPECT_EQ(runs.get_run(run.id).status, "running");
+
+    db->execSqlSync("ALTER TABLE results DROP CONSTRAINT no_boom");
+    EXPECT_TRUE(board.on_result_batch(batch));
+    EXPECT_TRUE(board.on_result_batch(batch));  // sent again after a reconnect
+    EXPECT_EQ(results(run.id).size(), 2u);
+    EXPECT_EQ(runs.get_run(run.id).status, "completed");
+}

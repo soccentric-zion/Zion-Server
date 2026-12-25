@@ -8,6 +8,8 @@
 #include <google/protobuf/io/zero_copy_stream_impl_lite.h>
 #include <spdlog/spdlog.h>
 
+#include <vector>
+
 namespace zion::orchestration {
 
 std::string run_id_of(const std::string& wire_id) {
@@ -222,7 +224,8 @@ bool BoardService::on_result_batch(const acadia::stream::TestResultBatch& batch)
         if (run_id.empty()) throw NotFoundError("run " + batch.run_id());
         runs_.get_run(run_id);
 
-        const std::string mode = util::mode_name(batch.mode());
+        const std::string module_id = module_id_of(batch.run_id());
+        std::vector<hal::common::TestResult> results;
         for (const auto& sample : batch.samples()) {
             hal::common::TestResult result;
             if (!sample.payload().UnpackTo(&result) ||
@@ -231,8 +234,11 @@ bool BoardService::on_result_batch(const acadia::stream::TestResultBatch& batch)
                 continue;
             }
             if (result.module_id().empty()) result.set_module_id(batch.module_id());
-            runs_.ingest_test_result(result, run_id, "", mode);
+            results.push_back(std::move(result));
         }
+        // A batch sent again is stored once, and still finishes its module.
+        runs_.ingest_batch(run_id, module_id, batch.batch_seq(),
+                           util::mode_name(batch.mode()), results);
 
         if (batch.terminal()) runs_.finish_module(run_id, module_id_of(batch.run_id()));
     } catch (const NotFoundError&) {

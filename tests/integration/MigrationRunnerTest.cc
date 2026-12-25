@@ -48,7 +48,7 @@ TEST_F(MigrationRunnerTest, EmptyDatabaseGetsAllTables) {
     const std::set<std::string> expected{
         "schema_migrations", "users", "api_tokens", "board", "test_configs",
         "templates", "runs", "schedules", "results", "log_entries",
-        "log_bookmarks", "saved_log_views", "run_modules", "ota_upgrades", "audit_log",
+        "log_bookmarks", "saved_log_views", "run_modules", "result_batches", "ota_upgrades", "audit_log",
         "notifications", "alert_rules", "app_settings", "run_summaries",
         "thresholds"};
     EXPECT_EQ(tables(), expected);

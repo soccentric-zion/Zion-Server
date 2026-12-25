@@ -48,6 +48,31 @@ Result RunService::ingest_result(const Result& r) {
     return saved;
 }
 
+namespace {
+
+Result to_row(const hal::common::TestResult& tr, const std::string& run_id,
+              const std::string& module_version, const std::string& mode) {
+    Result r = util::proto_to_result(tr, run_id, module_version, mode);
+    // Keep the message itself too; the columns do not hold every field.
+    const std::string bytes = tr.SerializeAsString();
+    r.payload_bytes.assign(bytes.begin(), bytes.end());
+    r.payload_type_url = "type.googleapis.com/hal.common.TestResult";
+    return r;
+}
+
+}  // namespace
+
+bool RunService::ingest_batch(const std::string& run_id, const std::string& module_id,
+                              int64_t batch_seq, const std::string& mode,
+                              const std::vector<hal::common::TestResult>& results) {
+    std::vector<Result> rows;
+    for (const auto& tr : results) rows.push_back(to_row(tr, run_id, "", mode));
+    const auto saved = result_repo_.insert_batch(run_id, module_id, batch_seq, rows);
+    if (!saved) return false;
+    for (const auto& r : *saved) broadcast_result(run_id, r);
+    return true;
+}
+
 Result RunService::ingest_test_result(const hal::common::TestResult& tr,
                                        const std::string& run_id,
                                        const std::string& module_version,
@@ -57,12 +82,7 @@ Result RunService::ingest_test_result(const hal::common::TestResult& tr,
         throw ValidationError("TestResult.output.status must not be UNSPECIFIED");
     }
 
-    Result r = util::proto_to_result(tr, run_id, module_version, mode);
-    // Keep the message itself too; the columns do not hold every field.
-    const std::string bytes = tr.SerializeAsString();
-    r.payload_bytes.assign(bytes.begin(), bytes.end());
-    r.payload_type_url = "type.googleapis.com/hal.common.TestResult";
-    auto saved = result_repo_.insert(r);
+    auto saved = result_repo_.insert(to_row(tr, run_id, module_version, mode));
 
     spdlog::debug("run: ingested result run_id={} module_id={} test_id={} status={}",
                   run_id, saved.module_id, saved.test_id, saved.status);
