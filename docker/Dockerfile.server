@@ -104,7 +104,8 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
     && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql-client-16 \
     && rm -rf /var/lib/apt/lists/*
-RUN useradd --system --create-home --home-dir /var/lib/zion zion
+# A fixed number, so that key files on the host can be given to it.
+RUN useradd --system --uid 10001 --create-home --home-dir /var/lib/zion zion
 COPY --from=build /opt/zion /opt/zion
 USER zion
 WORKDIR /var/lib/zion

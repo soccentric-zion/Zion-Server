@@ -1,5 +1,7 @@
 # Zion-Server
 
+To run the server and dashboard and connect boards, follow [Setting up validation](docs/deploy.md).
+
 ## Project Summary
 
 Migration behavior and API authentication should be checked together because a passing compile does not establish a usable database-backed service.
