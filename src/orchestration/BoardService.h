@@ -74,6 +74,8 @@ private:
     bool send_command(const std::string& wire_id, Command command);
     // To every module of the run that has not finished.
     void command_run(const std::string& run_id, Command command);
+    // Fails the runs the board no longer knows: it restarted during them.
+    void fail_lost_runs(const acadia::stream::HelloReport& hello);
     // Corrects what the board still runs according to its hello.
     void reconcile(const acadia::stream::HelloReport& hello);
 

@@ -8,6 +8,7 @@
 #include <google/protobuf/io/zero_copy_stream_impl_lite.h>
 #include <spdlog/spdlog.h>
 
+#include <set>
 #include <vector>
 
 namespace zion::orchestration {
@@ -61,6 +62,7 @@ uint64_t BoardService::connect(const acadia::stream::HelloReport& hello,
     writer_  = std::move(writer);
     session_ = ++last_session_;
     spdlog::info("board: {} connected", hello.board_id());
+    fail_lost_runs(hello);
     reconcile(hello);
     return session_;
 }
@@ -154,6 +156,28 @@ bool BoardService::send_command(const std::string& wire_id, Command command) {
 void BoardService::command_run(const std::string& run_id, Command command) {
     for (const auto& module_id : runs_.unfinished_modules(run_id)) {
         send_command(wire_run_id(run_id, module_id), command);
+    }
+}
+
+void BoardService::fail_lost_runs(const acadia::stream::HelloReport& hello) {
+    // The board lists a run until all its results are acknowledged, so one that
+    // is missing and unfinished here will never finish.
+    std::set<std::string> known;
+    for (const auto& active : hello.runs()) {
+        if (active.state() != acadia::stream::FAILED) known.insert(active.run_id());
+    }
+    for (const char* status : {"running", "paused"}) {
+        RunFilter filter;
+        filter.status = status;
+        filter.limit  = 1000;
+        for (const auto& run : runs_.list_runs(filter)) {
+            for (const auto& module_id : runs_.unfinished_modules(run.id)) {
+                if (known.count(wire_run_id(run.id, module_id))) continue;
+                runs_.complete_run(run.id, "failed",
+                                   "the board restarted before " + module_id + " finished");
+                break;
+            }
+        }
     }
 }
 

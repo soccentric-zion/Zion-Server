@@ -260,3 +260,31 @@ TEST_F(BoardRunTest, ABatchIsStoredOnceAndWhole) {
     EXPECT_EQ(results(run.id).size(), 2u);
     EXPECT_EQ(runs.get_run(run.id).status, "completed");
 }
+
+TEST_F(BoardRunTest, RunsTheBoardForgotFail) {
+    connect();
+    const auto lost = board.start_run(spec_for({"gpio"}), "r", "");
+    const auto kept = board.start_run(spec_for({"cpu"}, "long_run"), "r", "");
+    const auto broken = board.start_run(spec_for({"gpio", "cpu"}), "r", "");
+    const auto done = board.start_run(spec_for({"gpio"}), "r", "");
+    board.on_result_batch(batch_for(done.id + "/gpio", 1, true, hal::common::TEST_STATUS_PASS));
+
+    auto report = [&](const std::string& wire_id, acadia::stream::RunState state) {
+        auto* active = hello.add_runs();
+        active->set_run_id(wire_id);
+        active->set_state(state);
+    };
+    report(kept.id + "/cpu", acadia::stream::RUNNING);
+    report(broken.id + "/gpio", acadia::stream::FAILED);
+    report(broken.id + "/cpu", acadia::stream::RUNNING);
+    sent.clear();
+    connect();
+
+    EXPECT_EQ(runs.get_run(lost.id).status, "failed");
+    EXPECT_EQ(runs.get_run(lost.id).error_message, "the board restarted before gpio finished");
+    EXPECT_EQ(runs.get_run(kept.id).status, "running");
+    EXPECT_EQ(runs.get_run(broken.id).status, "failed");
+    EXPECT_EQ(runs.get_run(done.id).status, "completed");
+    ASSERT_EQ(sent.size(), 1u);  // the part of a failed run still going
+    EXPECT_EQ(sent[0].stop_run().run_id(), broken.id + "/cpu");
+}
