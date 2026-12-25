@@ -85,13 +85,19 @@ LogBookmark LogRepository::create_bookmark(const std::string& user_id,
                                             const std::string& log_id,
                                             const std::string& note) {
     auto db = db::get_db_client();
-    // Inserts nothing when there is no such log line.
+    // Inserts nothing when there is no such log line, or it is bookmarked already.
     auto rows = db->execSqlSync(
         "INSERT INTO log_bookmarks (user_id, log_id, note)"
         " SELECT $1::UUID, id, $3 FROM log_entries WHERE id=$2::UUID"
+        " ON CONFLICT (user_id, log_id) DO NOTHING"
         " RETURNING id,  user_id::TEXT,  log_id::TEXT,  note,  created_at::TEXT", 
         user_id.c_str(),  log_id.c_str(),  note.c_str());
-    if (rows.empty()) throw NotFoundError("log entry " + log_id);
+    if (rows.empty()) {
+        if (db->execSqlSync("SELECT 1 FROM log_entries WHERE id=$1::UUID", log_id.c_str()).empty()) {
+            throw NotFoundError("log entry " + log_id);
+        }
+        throw ConflictError("log entry " + log_id + " is already bookmarked");
+    }
     const auto& r = rows[0];
     return LogBookmark{
         r["id"].as<std::string>(),
@@ -123,7 +129,8 @@ std::vector<LogBookmark> LogRepository::list_bookmarks(const std::string& user_i
 
 void LogRepository::remove_bookmark(const std::string& id) {
     auto db = db::get_db_client();
-    db->execSqlSync("DELETE FROM log_bookmarks WHERE id=$1::UUID",  id.c_str());
+    const auto done = db->execSqlSync("DELETE FROM log_bookmarks WHERE id=$1::UUID",  id.c_str());
+    if (done.affectedRows() == 0) throw NotFoundError("bookmark " + id);
 }
 
 SavedLogView LogRepository::create_view(const std::string& user_id,

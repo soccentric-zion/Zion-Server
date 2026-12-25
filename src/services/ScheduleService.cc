@@ -8,6 +8,11 @@
 #include <sstream>
 
 namespace zion {
+namespace {
+void check_run_at(const std::string& run_at) {
+    if (!util::is_time(run_at)) throw ValidationError("run_at is not a time");
+}
+}  // namespace
 
 Schedule ScheduleService::create(const Schedule& s, const std::string& actor_user_id) {
     Schedule copy = s;
@@ -18,7 +23,10 @@ Schedule ScheduleService::create(const Schedule& s, const std::string& actor_use
     if (!util::is_valid_uuid(copy.template_id) || !templates_.find_by_id(copy.template_id)) {
         throw ValidationError("template_id names no template");
     }
-    if (!copy.run_at.empty()) copy.next_run_at = copy.run_at;  // one-time
+    if (!copy.run_at.empty()) {
+        check_run_at(copy.run_at);
+        copy.next_run_at = copy.run_at;  // one-time
+    }
     if (!copy.cron_expression.empty() && copy.next_run_at.empty()) {
         copy.next_run_at = compute_next_run(copy.cron_expression);
     }
@@ -46,7 +54,10 @@ Schedule ScheduleService::update(const Schedule& s, const std::string& actor_use
     if (copy.cron_expression != before.cron_expression) {
         copy.next_run_at = copy.cron_expression.empty() ? "" : compute_next_run(copy.cron_expression);
     }
-    if (copy.run_at != before.run_at) copy.next_run_at = copy.run_at;
+    if (copy.run_at != before.run_at) {
+        if (!copy.run_at.empty()) check_run_at(copy.run_at);
+        copy.next_run_at = copy.run_at;
+    }
     repo_.update(copy);
     audit_repo_.log(actor_user_id, "schedule.updated", "schedule", s.id, "{}");
     return get(s.id);

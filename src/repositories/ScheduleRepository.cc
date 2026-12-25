@@ -1,4 +1,5 @@
 #include "repositories/ScheduleRepository.h"
+#include "util/Errors.h"
 #include "db/DbClient.h"
 #include "db/Query.h"
 
@@ -93,7 +94,8 @@ void ScheduleRepository::record_run(const std::string& id,
 
 void ScheduleRepository::remove(const std::string& id) {
     auto db = db::get_db_client();
-    db->execSqlSync("DELETE FROM schedules WHERE id=$1::UUID",  id.c_str());
+    const auto done = db->execSqlSync("DELETE FROM schedules WHERE id=$1::UUID",  id.c_str());
+    if (done.affectedRows() == 0) throw NotFoundError("schedule " + id);
 }
 
 }  // namespace zion

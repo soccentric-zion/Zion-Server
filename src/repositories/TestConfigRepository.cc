@@ -1,4 +1,5 @@
 #include "repositories/TestConfigRepository.h"
+#include "util/Errors.h"
 #include "db/DbClient.h"
 #include "db/Query.h"
 
@@ -73,12 +74,14 @@ void TestConfigRepository::update(const TestConfig& c) {
 
 void TestConfigRepository::archive(const std::string& id) {
     auto db = db::get_db_client();
-    db->execSqlSync("UPDATE test_configs SET is_archived=TRUE WHERE id=$1::UUID",  id.c_str());
+    const auto done = db->execSqlSync("UPDATE test_configs SET is_archived=TRUE WHERE id=$1::UUID",  id.c_str());
+    if (done.affectedRows() == 0) throw NotFoundError("config " + id);
 }
 
 void TestConfigRepository::remove(const std::string& id) {
     auto db = db::get_db_client();
-    db->execSqlSync("DELETE FROM test_configs WHERE id=$1::UUID",  id.c_str());
+    const auto done = db->execSqlSync("DELETE FROM test_configs WHERE id=$1::UUID",  id.c_str());
+    if (done.affectedRows() == 0) throw NotFoundError("config " + id);
 }
 
 }  // namespace zion

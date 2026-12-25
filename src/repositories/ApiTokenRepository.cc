@@ -1,4 +1,5 @@
 #include "repositories/ApiTokenRepository.h"
+#include "util/Errors.h"
 #include "db/DbClient.h"
 
 #include <drogon/orm/DbClient.h>
@@ -100,9 +101,10 @@ std::vector<ApiToken> ApiTokenRepository::list_for_user(const std::string& user_
 
 void ApiTokenRepository::revoke(const std::string& id) {
     auto db = db::get_db_client();
-    db->execSqlSync(
+    const auto done = db->execSqlSync(
         "UPDATE api_tokens SET revoked_at = NOW() WHERE id = $1::UUID", 
         id.c_str());
+    if (done.affectedRows() == 0) throw NotFoundError("token " + id);
 }
 
 void ApiTokenRepository::touch(const std::string& id) {

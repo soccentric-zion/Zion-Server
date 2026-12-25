@@ -1,4 +1,5 @@
 #include "repositories/TemplateRepository.h"
+#include "util/Errors.h"
 #include "db/DbClient.h"
 #include "db/Query.h"
 
@@ -72,12 +73,14 @@ void TemplateRepository::update(const Template& t) {
 
 void TemplateRepository::archive(const std::string& id) {
     auto db = db::get_db_client();
-    db->execSqlSync("UPDATE templates SET is_archived=TRUE WHERE id=$1::UUID",  id.c_str());
+    const auto done = db->execSqlSync("UPDATE templates SET is_archived=TRUE WHERE id=$1::UUID",  id.c_str());
+    if (done.affectedRows() == 0) throw NotFoundError("template " + id);
 }
 
 void TemplateRepository::remove(const std::string& id) {
     auto db = db::get_db_client();
-    db->execSqlSync("DELETE FROM templates WHERE id=$1::UUID",  id.c_str());
+    const auto done = db->execSqlSync("DELETE FROM templates WHERE id=$1::UUID",  id.c_str());
+    if (done.affectedRows() == 0) throw NotFoundError("template " + id);
 }
 
 }  // namespace zion

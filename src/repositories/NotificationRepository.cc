@@ -1,4 +1,5 @@
 #include "repositories/NotificationRepository.h"
+#include "util/Errors.h"
 #include "db/DbClient.h"
 
 #include <drogon/orm/DbClient.h>
@@ -44,8 +45,9 @@ std::vector<Notification> NotificationRepository::list(const NotificationFilter&
 
 void NotificationRepository::mark_read(const std::string& id) {
     auto db = db::get_db_client();
-    db->execSqlSync(
+    const auto done = db->execSqlSync(
         "UPDATE notifications SET read_at=NOW() WHERE id=$1::UUID",  id.c_str());
+    if (done.affectedRows() == 0) throw NotFoundError("notification " + id);
 }
 
 void NotificationRepository::mark_all_read() {

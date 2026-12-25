@@ -1,6 +1,7 @@
 #include "util/Time.h"
 
 #include <chrono>
+#include <regex>
 #include <ctime>
 #include <iomanip>
 #include <sstream>
@@ -34,6 +35,18 @@ TimePoint parse_iso8601(const std::string& s) {
     ss >> std::get_time(&tm, "%Y-%m-%dT%H:%M:%SZ");
     if (ss.fail()) return Clock::from_time_t(0);
     return Clock::from_time_t(std::mktime(&tm));
+}
+
+bool is_time(const std::string& s) {
+    static const std::regex kTime{
+        R"((\d{4})-(\d\d)-(\d\d)([T ](\d\d):(\d\d)(:(\d\d)(\.\d+)?)?(Z|[+-](0\d|1[0-4])(:?[0-5]\d)?)?)?)"};
+    std::smatch m;
+    if (!std::regex_match(s, m, kTime)) return false;
+    const auto n = [&m](int i) { return m[i].matched ? std::stoi(m[i].str()) : 0; };
+    const std::chrono::year_month_day date{std::chrono::year{n(1)},
+                                           std::chrono::month(n(2)),
+                                           std::chrono::day(n(3))};
+    return n(1) > 0 && date.ok() && n(5) < 24 && n(6) < 60 && n(8) < 60;
 }
 
 }  // namespace zion::util

@@ -162,6 +162,9 @@ void LogsController::create_bookmark(const drogon::HttpRequestPtr& req,
     } catch (const NotFoundError& e) {
         refuse(drogon::k404NotFound, e.what());
         return;
+    } catch (const ConflictError& e) {
+        refuse(drogon::k409Conflict, e.what());
+        return;
     }
     Json::Value v;
     v["id"]         = b.id;

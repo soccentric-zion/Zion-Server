@@ -1,4 +1,5 @@
 #include "rest_api/RequestCheck.h"
+#include "util/Time.h"
 
 #include "util/Errors.h"
 #include "util/Uuid.h"
@@ -9,7 +10,6 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
-#include <chrono>
 #include <regex>
 #include <string>
 
@@ -29,20 +29,6 @@ bool is_count(const std::string& s) {
     int n = 0;
     const auto [end, ec] = std::from_chars(s.data(), s.data() + s.size(), n);
     return ec == std::errc{} && end == s.data() + s.size() && n >= 0;
-}
-
-// An ISO 8601 date, with or without a time and a zone, also as the server
-// writes times itself ("2026-01-02 15:04:05.5+00").
-bool is_time(const std::string& s) {
-    static const std::regex kTime{
-        R"((\d{4})-(\d\d)-(\d\d)([T ](\d\d):(\d\d)(:(\d\d)(\.\d+)?)?(Z|[+-](0\d|1[0-4])(:?[0-5]\d)?)?)?)"};
-    std::smatch m;
-    if (!std::regex_match(s, m, kTime)) return false;
-    const auto n = [&m](int i) { return m[i].matched ? std::stoi(m[i].str()) : 0; };
-    const std::chrono::year_month_day date{std::chrono::year{n(1)},
-                                           std::chrono::month(n(2)),
-                                           std::chrono::day(n(3))};
-    return n(1) > 0 && date.ok() && n(5) < 24 && n(6) < 60 && n(8) < 60;
 }
 
 // The part of the path that has to be a UUID, or "" if there is none.
@@ -73,7 +59,7 @@ drogon::HttpResponsePtr check_request(const drogon::HttpRequestPtr& req) {
     }
     for (const char* name : {"from", "to", "since", "until", "after"}) {
         const auto& value = req->getParameter(name);
-        if (!value.empty() && !is_time(value)) {
+        if (!value.empty() && !util::is_time(value)) {
             return error(drogon::k400BadRequest, std::string{name} + " must be a time");
         }
     }
