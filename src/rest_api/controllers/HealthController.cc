@@ -42,9 +42,7 @@ void HealthController::openapi(const drogon::HttpRequestPtr& /*req*/,
     "/runs":             { "get":  { "summary": "List runs", "operationId": "listRuns", "responses": { "200": { "description": "Run list" } } },
                            "post": { "summary": "Create run", "operationId": "createRun", "responses": { "201": { "description": "Run created" } } } },
     "/runs/{id}":        { "get":    { "summary": "Get run", "operationId": "getRun", "responses": { "200": { "description": "Run object" } } },
-                           "patch":  { "summary": "Update run", "operationId": "updateRun", "responses": { "200": { "description": "Updated" } } },
                            "delete": { "summary": "Delete run", "operationId": "deleteRun", "responses": { "204": { "description": "Deleted" } } } },
-    "/runs/{id}/start":    { "post": { "summary": "Start run", "operationId": "startRun", "responses": { "200": { "description": "Started" } } } },
     "/runs/{id}/cancel":   { "post": { "summary": "Cancel run", "operationId": "cancelRun", "responses": { "200": { "description": "Cancelled" } } } },
     "/runs/{id}/pause":    { "post": { "summary": "Pause run", "operationId": "pauseRun", "responses": { "200": { "description": "Paused" } } } },
     "/runs/{id}/resume":   { "post": { "summary": "Resume run", "operationId": "resumeRun", "responses": { "200": { "description": "Resumed" } } } },
@@ -90,7 +88,7 @@ void HealthController::openapi(const drogon::HttpRequestPtr& /*req*/,
                              "delete": { "summary": "Delete alert rule", "operationId": "deleteAlert", "responses": { "204": { "description": "Deleted" } } } },
     "/notifications":      { "get": { "summary": "List notifications", "operationId": "listNotifications", "responses": { "200": { "description": "Notifications" } } } },
     "/notifications/{id}/read": { "post": { "summary": "Mark read", "operationId": "markRead", "responses": { "200": { "description": "Marked" } } } },
-    "/backup":             { "post": { "summary": "Database backup (admin)", "operationId": "backup", "responses": { "200": { "description": "pg_dump stream" } } } }
+    "/backup":             { "post": { "summary": "Database backup", "operationId": "backup", "responses": { "200": { "description": "pg_dump stream" } } } }
   }
 })openapi";
 

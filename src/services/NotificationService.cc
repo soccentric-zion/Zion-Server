@@ -12,8 +12,7 @@ void NotificationService::emit(const std::string& kind,
     // Email delivery if configured and kind matches a notification event.
     if (smtp_.host.empty()) return;
 
-    bool send = (kind == "run.failed" || kind == "test.failure" ||
-                 kind == "ota.failed");
+    bool send = (kind == "run.failed" || kind == "test.failure");
     if (send) {
         send_email("Zion notification: " + kind,
                    "Event: " + kind + "\nPayload: " + payload_json);
