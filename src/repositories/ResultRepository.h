@@ -61,6 +61,7 @@ struct ResultFilter {
     std::string              since;        // ISO-8601 lower bound (inclusive)
     std::string              until;        // ISO-8601 upper bound (inclusive)
     bool                     top_level_only = true;  // WHERE parent_id IS NULL
+    bool                     newest_first = false;
     int                      limit  = 100;
     int                      offset = 0;
 };

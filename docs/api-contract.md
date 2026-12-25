@@ -101,3 +101,8 @@ schedule runs its template once; if no board is connected a failed run says so.
 is `>` `<` `>=` `<=` `==`; `severity` is `info`, `warning` or `critical`. A
 result that meets a rule raises one notification of kind `alert.raised` per
 rule and run, shown by `GET /notifications`.
+
+## Result order
+
+`GET /runs/{id}/results` lists the oldest first; with `order=desc`, the newest
+first. `limit` and `offset` count in that order.

@@ -202,6 +202,7 @@ void RunsController::results(const drogon::HttpRequestPtr& req,
     if (auto v = req->getOptionalParameter<std::string>("until"))     f.until     = *v;
     if (auto v = req->getOptionalParameter<int>("limit"))             f.limit     = *v;
     if (auto v = req->getOptionalParameter<int>("offset"))            f.offset    = *v;
+    f.newest_first = req->getParameter("order") == "desc";
 
     // Parse status filter (comma-separated uppercase strings e.g. "PASS,FAIL").
     if (auto v = req->getOptionalParameter<std::string>("status")) {

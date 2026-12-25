@@ -209,7 +209,9 @@ std::vector<Result> ResultRepository::list(const ResultFilter& f) {
         params.push_back(f.until);
     }
 
-    sql << " ORDER BY timestamp ASC LIMIT " << f.limit
+    // id keeps the pages stable among equal times.
+    sql << (f.newest_first ? " ORDER BY timestamp DESC, id DESC" : " ORDER BY timestamp ASC, id ASC")
+        << " LIMIT " << f.limit
         << " OFFSET " << f.offset;
 
     auto db_rows = db::exec_params(db, sql.str(), params);
