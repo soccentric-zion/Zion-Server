@@ -1,4 +1,4 @@
-// Every operation in openapi.json has a route behind it.
+// openapi.json lists exactly the routes the server registers.
 #include "rest_api/DrogonAppFactory.h"
 #include "rest_api/controllers/HealthController.h"
 #include <drogon/drogon.h>
@@ -53,7 +53,7 @@ std::set<std::string> registered_operations() {
 
 }  // namespace
 
-TEST(OpenApiRoutesTest, EveryDocumentedOperationHasARoute) {
+TEST(OpenApiRoutesTest, DocumentAndRoutesMatch) {
     zion::rest::HealthController api;
     drogon::HttpResponsePtr resp;
     api.openapi(drogon::HttpRequest::newHttpRequest(),
@@ -65,9 +65,14 @@ TEST(OpenApiRoutesTest, EveryDocumentedOperationHasARoute) {
 
     const auto routes = registered_operations();
     const std::string base = doc["servers"][0]["url"].asString();
+    std::set<std::string> documented;
     for (const auto& path : doc["paths"].getMemberNames()) {
         for (const auto& method : doc["paths"][path].getMemberNames()) {
-            EXPECT_EQ(routes.count(operation(method, base + path)), 1u) << method << " " << path;
+            documented.insert(operation(method, base + path));
         }
+    }
+    for (const auto& op : documented) EXPECT_EQ(routes.count(op), 1u) << "no route: " << op;
+    for (const auto& route : routes) {
+        EXPECT_EQ(documented.count(route), 1u) << "not in openapi.json: " << route;
     }
 }
