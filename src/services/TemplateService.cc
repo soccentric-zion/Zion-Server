@@ -1,6 +1,9 @@
 #include "services/TemplateService.h"
 #include "util/Errors.h"
 
+#include <json/json.h>
+#include <sstream>
+
 namespace zion {
 
 Template TemplateService::create(const Template& t, const std::string& actor_user_id) {
@@ -40,10 +43,19 @@ void TemplateService::remove(const std::string& id, const std::string& actor_use
 std::string TemplateService::instantiate_to_json(const std::string& template_id) {
     auto tpl = get(template_id);
     // Build a JSON object that looks like a TestConfig draft from the template.
-    return std::string("{\"name\":\"") + tpl.name + " (copy)\",\"description\":\"" +
-           tpl.description + "\",\"mode\":\"" + tpl.mode +
-           "\",\"common_config\":" + tpl.common_config_json +
-           ",\"modules\":" + tpl.modules_json + "}";
+    const auto parse = [](const std::string& text) {
+        Json::Value value;
+        std::istringstream in{text};
+        in >> value;
+        return value;
+    };
+    Json::Value draft;
+    draft["name"]          = tpl.name + " (copy)";
+    draft["description"]   = tpl.description;
+    draft["mode"]          = tpl.mode;
+    draft["common_config"] = parse(tpl.common_config_json);
+    draft["modules"]       = parse(tpl.modules_json);
+    return Json::FastWriter{}.write(draft);
 }
 
 }  // namespace zion

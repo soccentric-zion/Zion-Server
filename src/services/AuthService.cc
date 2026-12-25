@@ -1,3 +1,4 @@
+#include <json/json.h>
 #include "services/AuthService.h"
 #include "util/Hash.h"
 #include "util/Errors.h"
@@ -8,6 +9,14 @@
 #include <stdexcept>
 
 namespace zion {
+
+namespace {
+std::string ip_detail(const std::string& ip) {
+    Json::Value detail;
+    detail["ip"] = ip;
+    return Json::FastWriter{}.write(detail);
+}
+}  // namespace
 
 namespace {
 constexpr int kLoginHours = 12;
@@ -30,7 +39,7 @@ std::optional<LoginResult> AuthService::login(const std::string& username,
         spdlog::info("auth: login failed (bad password) username={} ip={}",
                      username, remote_ip);
         audit_repo_.log("", "auth.login.failed", "user", user_opt->id,
-                        R"({"ip":")" + remote_ip + "\"}");
+                        ip_detail(remote_ip));
         return std::nullopt;
     }
 
@@ -38,7 +47,7 @@ std::optional<LoginResult> AuthService::login(const std::string& username,
     const auto session =
         token_repo_.create_login(user_opt->id, util::sha256_hex(token), kLoginHours);
     audit_repo_.log(user_opt->id, "auth.login", "user", user_opt->id,
-                    R"({"ip":")" + remote_ip + "\"}");
+                    ip_detail(remote_ip));
     spdlog::info("auth: login ok username={}", username);
     return LoginResult{*user_opt, token, session.expires_at};
 }

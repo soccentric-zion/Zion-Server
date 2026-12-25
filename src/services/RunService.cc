@@ -125,11 +125,14 @@ void RunService::complete_run(const std::string& run_id, const std::string& stat
 
     if (status == "completed" || status == "failed") {
         std::string kind = (status == "failed") ? "run.failed" : "run.completed";
-        notif_repo_.create(kind,
-            R"({"run_id":")" + run_id + R"(","status":")" + status + "\"}");
+        Json::Value payload;
+        payload["run_id"] = run_id;
+        payload["status"] = status;
+        notif_repo_.create(kind, Json::FastWriter{}.write(payload));
     } else if (status == "cancelled") {
-        notif_repo_.create("run.aborted",
-            R"({"run_id":")" + run_id + "\"}");
+        Json::Value payload;
+        payload["run_id"] = run_id;
+        notif_repo_.create("run.aborted", Json::FastWriter{}.write(payload));
         audit_repo_.log("", "run.aborted_with_partial_results", "run", run_id, "{}");
     }
 }
@@ -275,8 +278,10 @@ std::vector<std::string> RunService::expired_runs(int days) {
 std::vector<std::pair<std::string, int>> RunService::trim_results(int max_results) {
     auto trimmed = run_repo_.trim_results(max_results);
     for (const auto& [run_id, removed] : trimmed) {
+        Json::Value detail;
+        detail["removed"] = removed;
         audit_repo_.log("", "run.results_removed", "run", run_id,
-                        "{\"removed\":" + std::to_string(removed) + "}");
+                        Json::FastWriter{}.write(detail));
     }
     return trimmed;
 }

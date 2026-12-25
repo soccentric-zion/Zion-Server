@@ -101,14 +101,14 @@ int ThresholdService::evaluate(const Result& result) {
 
         if (crossed) {
             ++crossings;
-            std::ostringstream payload;
-            payload << R"({"run_id":")"    << result.run_id    << "\","
-                    << R"("module_id":")"  << result.module_id << "\","
-                    << R"("test_id":")"    << result.test_id   << "\","
-                    << R"("metric_key":")" << rule.metric_key  << "\","
-                    << R"("op":")"         << rule.op          << "\","
-                    << R"("result_id":")"  << result.id        << "\"}";
-            notif_repo_.create("result.threshold_crossed", payload.str());
+            Json::Value payload;
+            payload["run_id"]     = result.run_id;
+            payload["module_id"]  = result.module_id;
+            payload["test_id"]    = result.test_id;
+            payload["metric_key"] = rule.metric_key;
+            payload["op"]         = rule.op;
+            payload["result_id"]  = result.id;
+            notif_repo_.create("result.threshold_crossed", Json::FastWriter{}.write(payload));
             spdlog::info("threshold: crossed — run_id={} module_id={} test_id={} key={} op={}",
                          result.run_id, result.module_id, result.test_id,
                          rule.metric_key, rule.op);
