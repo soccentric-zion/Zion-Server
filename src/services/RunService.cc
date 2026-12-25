@@ -70,7 +70,15 @@ bool RunService::ingest_batch(const std::string& run_id, const std::string& modu
     for (const auto& tr : results) rows.push_back(to_row(tr, run_id, "", mode));
     const auto saved = result_repo_.insert_batch(run_id, module_id, batch_seq, rows);
     if (!saved) return false;
-    for (const auto& r : *saved) broadcast_result(run_id, r);
+    for (const auto& r : *saved) {
+        broadcast_result(run_id, r);
+        try {
+            alerts_.check(r);
+        } catch (const std::exception& e) {
+            // The result is stored; an alert must not keep the board resending it.
+            spdlog::error("run: alert check failed run_id={}: {}", run_id, e.what());
+        }
+    }
     return true;
 }
 

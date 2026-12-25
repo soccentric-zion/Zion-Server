@@ -86,3 +86,18 @@ arrive twice, so keep one per `id`. The stream stays open (comment lines every
 `POST /schedules` takes `template_id` and either `run_at` (one time, ISO 8601)
 or `cron_expression` (five fields, UTC). A bad request answers 422. A due
 schedule runs its template once; if no board is connected a failed run says so.
+
+## Alert rules
+
+`GET /alerts` → `{"rules": [rule], "total"}`; `POST /alerts`, and
+`GET`, `PUT`, `DELETE /alerts/{id}`. A rule:
+
+```json
+{"id": "...", "module_id": "cpu", "field_path": "metrics.temp_c",
+ "operator": ">", "threshold": 80, "severity": "warning", "enabled": true}
+```
+
+`field_path` names a number in a result's `metrics` or `monitoring`; `operator`
+is `>` `<` `>=` `<=` `==`; `severity` is `info`, `warning` or `critical`. A
+result that meets a rule raises one notification of kind `alert.raised` per
+rule and run, shown by `GET /notifications`.

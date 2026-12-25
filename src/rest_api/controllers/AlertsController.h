@@ -1,5 +1,7 @@
 #pragma once
 // rest_api/controllers/AlertsController.h — threshold alert rule management
+#include "repositories/AlertRepository.h"
+
 #include <drogon/HttpController.h>
 #include <drogon/HttpRequest.h>
 #include <drogon/HttpResponse.h>
@@ -11,7 +13,7 @@ namespace zion::rest {
 /**
  * AlertsController exposes CRUD for alert_rules.
  * Stored in the alert_rules table (migration 0008).
- * Evaluation is wired in RunService::ingest_result().
+ * Results are checked against the rules by services/Alerts.
  */
 class AlertsController : public drogon::HttpController<AlertsController, false> {
 public:
@@ -38,6 +40,9 @@ public:
     void remove(const drogon::HttpRequestPtr&,
                 std::function<void(const drogon::HttpResponsePtr&)>&&,
                 std::string id);
+
+private:
+    AlertRepository rules_;
 };
 
 }  // namespace zion::rest

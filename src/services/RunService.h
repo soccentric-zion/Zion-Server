@@ -2,6 +2,7 @@
 // services/RunService.h — run lifecycle management.
 #include "repositories/RunRepository.h"
 #include "repositories/ResultRepository.h"
+#include "services/Alerts.h"
 #include "repositories/AuditRepository.h"
 #include "repositories/NotificationRepository.h"
 
@@ -129,6 +130,7 @@ private:
     ResultRepository     result_repo_;
     AuditRepository      audit_repo_;
     NotificationRepository notif_repo_;
+    Alerts                 alerts_;
 
     std::mutex                                         subs_mutex_;
     std::unordered_map<uint64_t, ResultSubscriber>     subs_;

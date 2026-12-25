@@ -1,100 +1,130 @@
 // rest_api/controllers/AlertsController.cc
-// Stores/retrieves alert rules directly via raw SQL through Drogon's DbClient.
-// This keeps AlertsController self-contained without requiring a dedicated Service class.
-
 #include "rest_api/controllers/AlertsController.h"
+#include "util/Errors.h"
+#include "util/Uuid.h"
+
 #include <drogon/HttpResponse.h>
 #include <json/json.h>
 
+#include <set>
+
 namespace zion::rest {
 
-static Json::Value rule_from_row(const Json::Value& row) {
+namespace {
+
+using Callback = std::function<void(const drogon::HttpResponsePtr&)>;
+
+Json::Value to_json(const AlertRule& r) {
     Json::Value v;
-    v["id"]         = row["id"].asString();
-    v["module_id"]  = row["module_id"].asString();
-    v["field_path"] = row["field_path"].asString();
-    v["operator"]   = row["operator"].asString();
-    v["threshold"]  = row["threshold"].asDouble();
-    v["severity"]   = row["severity"].asString();
-    v["enabled"]    = row["enabled"].asBool();
-    v["created_at"] = row["created_at"].asString();
+    v["id"]         = r.id;
+    v["module_id"]  = r.module_id;
+    v["field_path"] = r.field_path;
+    v["operator"]   = r.op;
+    v["threshold"]  = r.threshold;
+    v["severity"]   = r.severity;
+    v["enabled"]    = r.enabled;
+    v["created_at"] = r.created_at;
     return v;
 }
 
-void AlertsController::list(const drogon::HttpRequestPtr& /*req*/,
-                             std::function<void(const drogon::HttpResponsePtr&)>&& cb) {
-    // Placeholder: real implementation queries alert_rules via DbClient.
-    Json::Value resp;
-    resp["rules"]  = Json::arrayValue;
-    resp["total"]  = 0;
-    cb(drogon::HttpResponse::newHttpJsonResponse(resp));
-}
-
-void AlertsController::create(const drogon::HttpRequestPtr& req,
-                               std::function<void(const drogon::HttpResponsePtr&)>&& cb) {
-    auto body = req->getJsonObject();
-    if (!body) {
-        Json::Value err; err["error"] = "invalid json";
-        auto resp = drogon::HttpResponse::newHttpJsonResponse(err);
-        resp->setStatusCode(drogon::k400BadRequest);
-        cb(resp);
-        return;
-    }
-    // Validate required fields.
-    for (const char* f : {"module_id", "field_path", "operator", "threshold"}) {
-        if (!(*body).isMember(f) || (*body)[f].isNull()) {
-            Json::Value err; err["error"] = std::string("missing field: ") + f;
-            auto resp = drogon::HttpResponse::newHttpJsonResponse(err);
-            resp->setStatusCode(drogon::k422UnprocessableEntity);
-            cb(resp);
-            return;
-        }
-    }
-    // Build response echoing back the rule (DB insert would return id/created_at).
-    Json::Value rule;
-    rule["id"]         = "pending-uuid";
-    rule["module_id"]  = (*body)["module_id"].asString();
-    rule["field_path"] = (*body)["field_path"].asString();
-    rule["operator"]   = (*body)["operator"].asString();
-    rule["threshold"]  = (*body)["threshold"].asDouble();
-    rule["severity"]   = (*body).get("severity", "warning").asString();
-    rule["enabled"]    = (*body).get("enabled", true).asBool();
-    rule["created_at"] = "";
-    auto resp = drogon::HttpResponse::newHttpJsonResponse(rule);
-    resp->setStatusCode(drogon::k201Created);
+void reply(const Callback& cb, const Json::Value& body,
+           drogon::HttpStatusCode code = drogon::k200OK) {
+    auto resp = drogon::HttpResponse::newHttpJsonResponse(body);
+    resp->setStatusCode(code);
     cb(resp);
 }
 
-void AlertsController::get(const drogon::HttpRequestPtr& /*req*/,
-                            std::function<void(const drogon::HttpResponsePtr&)>&& cb,
-                            std::string /*id*/) {
-    Json::Value err; err["error"] = "not found";
-    auto resp = drogon::HttpResponse::newHttpJsonResponse(err);
-    resp->setStatusCode(drogon::k404NotFound);
-    cb(resp);
+void refuse(const Callback& cb, drogon::HttpStatusCode code, const std::string& message) {
+    Json::Value body;
+    body["error"] = message;
+    reply(cb, body, code);
 }
 
-void AlertsController::update(const drogon::HttpRequestPtr& req,
-                               std::function<void(const drogon::HttpResponsePtr&)>&& cb,
+// Copies the fields given in the request onto the rule and checks the result.
+void apply(const Json::Value& in, AlertRule& rule) {
+    auto text = [&in](const char* key, std::string& out) {
+        if (!in.isMember(key)) return;
+        if (!in[key].isString()) throw ValidationError(std::string{key} + " must be text");
+        out = in[key].asString();
+    };
+    text("module_id", rule.module_id);
+    text("field_path", rule.field_path);
+    text("operator", rule.op);
+    text("severity", rule.severity);
+    if (in.isMember("threshold")) {
+        if (!in["threshold"].isNumeric()) throw ValidationError("threshold must be a number");
+        rule.threshold = in["threshold"].asDouble();
+    }
+    if (in.isMember("enabled")) {
+        if (!in["enabled"].isBool()) throw ValidationError("enabled must be true or false");
+        rule.enabled = in["enabled"].asBool();
+    }
+    if (rule.module_id.empty() || rule.field_path.empty()) {
+        throw ValidationError("module_id and field_path are needed");
+    }
+    static const std::set<std::string> kOperators{">", "<", ">=", "<=", "=="};
+    static const std::set<std::string> kSeverities{"info", "warning", "critical"};
+    if (!kOperators.count(rule.op)) throw ValidationError("operator must be > < >= <= or ==");
+    if (!kSeverities.count(rule.severity)) {
+        throw ValidationError("severity must be info, warning or critical");
+    }
+}
+
+}  // namespace
+
+void AlertsController::list(const drogon::HttpRequestPtr& /*req*/, Callback&& cb) {
+    Json::Value rules{Json::arrayValue};
+    for (const auto& r : rules_.list()) rules.append(to_json(r));
+    Json::Value body;
+    body["total"] = rules.size();
+    body["rules"] = std::move(rules);
+    reply(cb, body);
+}
+
+void AlertsController::create(const drogon::HttpRequestPtr& req, Callback&& cb) {
+    const auto in = req->getJsonObject();
+    if (!in) return refuse(cb, drogon::k400BadRequest, "invalid json");
+    AlertRule rule;
+    rule.created_by = req->getAttributes()->get<std::string>("user_id");
+    try {
+        if (!in->isMember("threshold")) throw ValidationError("threshold is needed");
+        apply(*in, rule);
+    } catch (const ValidationError& e) {
+        return refuse(cb, drogon::k422UnprocessableEntity, e.what());
+    }
+    reply(cb, to_json(rules_.create(rule)), drogon::k201Created);
+}
+
+void AlertsController::get(const drogon::HttpRequestPtr& /*req*/, Callback&& cb,
+                            std::string id) {
+    const auto rule = util::is_valid_uuid(id) ? rules_.find_by_id(id) : std::nullopt;
+    if (!rule) return refuse(cb, drogon::k404NotFound, "not found");
+    reply(cb, to_json(*rule));
+}
+
+void AlertsController::update(const drogon::HttpRequestPtr& req, Callback&& cb,
                                std::string id) {
-    auto body = req->getJsonObject();
-    Json::Value rule;
-    rule["id"] = id;
-    if (body) {
-        if ((*body).isMember("enabled"))    rule["enabled"]    = (*body)["enabled"].asBool();
-        if ((*body).isMember("threshold"))  rule["threshold"]  = (*body)["threshold"].asDouble();
-        if ((*body).isMember("severity"))   rule["severity"]   = (*body)["severity"].asString();
-        if ((*body).isMember("field_path")) rule["field_path"] = (*body)["field_path"].asString();
-        if ((*body).isMember("operator"))   rule["operator"]   = (*body)["operator"].asString();
+    auto rule = util::is_valid_uuid(id) ? rules_.find_by_id(id) : std::nullopt;
+    if (!rule) return refuse(cb, drogon::k404NotFound, "not found");
+    const auto in = req->getJsonObject();
+    if (!in) return refuse(cb, drogon::k400BadRequest, "invalid json");
+    try {
+        apply(*in, *rule);
+    } catch (const ValidationError& e) {
+        return refuse(cb, drogon::k422UnprocessableEntity, e.what());
     }
-    cb(drogon::HttpResponse::newHttpJsonResponse(rule));
+    rules_.update(*rule);
+    reply(cb, to_json(*rule));
 }
 
-void AlertsController::remove(const drogon::HttpRequestPtr& /*req*/,
-                               std::function<void(const drogon::HttpResponsePtr&)>&& cb,
-                               std::string /*id*/) {
-    Json::Value resp; resp["ok"] = true;
-    cb(drogon::HttpResponse::newHttpJsonResponse(resp));
+void AlertsController::remove(const drogon::HttpRequestPtr& /*req*/, Callback&& cb,
+                               std::string id) {
+    if (!util::is_valid_uuid(id) || !rules_.remove(id)) {
+        return refuse(cb, drogon::k404NotFound, "not found");
+    }
+    Json::Value body;
+    body["ok"] = true;
+    reply(cb, body);
 }
 
 }  // namespace zion::rest
