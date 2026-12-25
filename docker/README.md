@@ -20,7 +20,6 @@ chmod +x build.sh
 |------|---------|
 | `Dockerfile.unified` | Multi-platform Dockerfile (x86_64 + ARM64) |
 | `docker-compose.dev.yml` | Full dev stack (app + PostgreSQL) |
-| `docker-compose.yml` | PostgreSQL only (legacy) |
 | `build.sh` | Auto-detecting build script |
 | `Dockerfile` | ARM64-specific (Zynq UltraScale+) |
 | `Dockerfile.server` | x86_64-specific (legacy) | ## Platform Support The **unified** approach (`Dockerfile.unified` + `build.sh`) automatically works on: - **x86_64** (Intel/AMD) — most desktops, servers, CI
@@ -67,4 +66,3 @@ docker compose -f docker-compose.dev.yml down
 - name: Build Docker image run: | docker buildx build \ --platform linux/amd64 \ --build-arg UID=1000 \ --build-arg GID=1000 \ -f docker/Dockerfile.unified \ -t zion-server:${{ github.sha }} \ .
 ``` ## Legacy Files - `Dockerfile` — Old ARM64-only build (kept for reference)
 - `Dockerfile.server` — Old x86_64-only build (kept for reference)
-- `docker-compose.yml` — PostgreSQL only (use docker-compose.dev.yml instead) These are maintained for backwards compatibility but **Dockerfile.unified is recommended** for new setups.

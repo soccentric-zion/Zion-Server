@@ -1,3 +1,4 @@
+# For development only. To run the server and dashboard, see ../docs/deploy.md.
 version: "3.8"
 
 services:

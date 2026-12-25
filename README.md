@@ -74,11 +74,12 @@ Web UI/ REST clients ──HTTP (port 8080)──► Drogon REST API │ ┌─�
 | protoc + grpc_cpp_plugin | matching vcpkg grpc version | Set `VCPKG_ROOT` in your environment before building. --- ## Quick Start (Local Dev) ```bash
 cp .env.example .env
 # Edit .env — at minimum set ZION_DB_* and ZION_ADMIN_PASSWORD # Start Postgres
-docker compose -f docker/docker-compose.yml up postgres -d # Build and run (loads .env automatically)
+docker compose -f docker/docker-compose.dev.yml up postgres -d # Build and run (loads .env automatically)
 ./scripts/run_dev.sh
-``` Or with Docker Compose (full stack): ```bash
-docker compose -f docker/docker-compose.yml up --build
-``` --- ## Building ```bash
+``` To run the server and dashboard as they are deployed, see
+[Setting up validation](docs/deploy.md).
+
+--- ## Building ```bash
 # Debug (default dev preset)
 cmake --build build/debug # Release
 make docker-build-server   # Docker (production profile)
