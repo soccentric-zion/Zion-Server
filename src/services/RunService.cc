@@ -273,7 +273,12 @@ std::vector<std::string> RunService::expired_runs(int days) {
 }
 
 std::vector<std::pair<std::string, int>> RunService::trim_results(int max_results) {
-    return run_repo_.trim_results(max_results);
+    auto trimmed = run_repo_.trim_results(max_results);
+    for (const auto& [run_id, removed] : trimmed) {
+        audit_repo_.log("", "run.results_removed", "run", run_id,
+                        "{\"removed\":" + std::to_string(removed) + "}");
+    }
+    return trimmed;
 }
 
 int RunService::reconcile_stale_runs() {

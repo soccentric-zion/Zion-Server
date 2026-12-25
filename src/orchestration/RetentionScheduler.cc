@@ -49,7 +49,7 @@ void RetentionScheduler::sweep() {
         int deleted = 0;
         for (const auto& id : run_svc_.expired_runs(days)) {
             try {
-                run_svc_.delete_run(id, "system");
+                run_svc_.delete_run(id, "");  // no user
                 ++deleted;
             } catch (const std::exception& ex) {
                 spdlog::warn("RetentionScheduler: failed to delete run {}: {}", id, ex.what());

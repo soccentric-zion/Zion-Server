@@ -81,3 +81,21 @@ TEST_F(RetentionTest, KeepsTheNewestResultsUpToTheLimit) {
     EXPECT_EQ(results(baseline), "t1,t2,t3");
     EXPECT_EQ(results(going), "t1,t2,t3");
 }
+
+TEST_F(RetentionTest, RecordsWhatItDeletes) {
+    const auto old = run(400);
+    const auto big = run(1);
+    settings.set_int("max_run_results", 2);
+    cleanup.sweep();
+
+    auto entry = [](const char* action, const std::string& id) {
+        const auto rows = zion::db::get_db_client()->execSqlSync(
+            "SELECT metadata->>'removed' FROM audit_log"
+            " WHERE action=$1 AND target_id=$2 AND user_id IS NULL",
+            action, id.c_str());
+        if (rows.size() != 1) return std::string{"missing"};
+        return rows[0][0].isNull() ? std::string{} : rows[0][0].as<std::string>();
+    };
+    EXPECT_EQ(entry("run.deleted", old), "");
+    EXPECT_EQ(entry("run.results_removed", big), "1");
+}
