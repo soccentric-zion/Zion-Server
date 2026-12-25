@@ -1,5 +1,6 @@
 #include "repositories/AuditRepository.h"
 #include "db/DbClient.h"
+#include "db/Query.h"
 
 #include <drogon/orm/DbClient.h>
 
@@ -36,16 +37,7 @@ std::vector<AuditEntry> AuditRepository::list(const AuditFilter& f) {
     if (!f.to_ts.empty())       { sql << " AND created_at<=$" << p++;         params.push_back(f.to_ts); }
 
     sql << " ORDER BY created_at DESC LIMIT " << f.limit << " OFFSET " << f.offset;
-    auto rows = [&]() -> drogon::orm::Result {
-        switch (params.size()) {
-            case 0: return db->execSqlSync(sql.str());
-            case 1: return db->execSqlSync(sql.str(),  params[0].c_str());
-            case 2: return db->execSqlSync(sql.str(),  params[0].c_str(),  params[1].c_str());
-            case 3: return db->execSqlSync(sql.str(),  params[0].c_str(),  params[1].c_str(),  params[2].c_str());
-            case 4: return db->execSqlSync(sql.str(),  params[0].c_str(),  params[1].c_str(),  params[2].c_str(),  params[3].c_str());
-            default: return db->execSqlSync(sql.str(),  params[0].c_str(),  params[1].c_str(),  params[2].c_str(),  params[3].c_str(),  params[4].c_str());
-        }
-    }();
+    auto rows = db::exec_params(db, sql.str(), params);
 
     std::vector<AuditEntry> out;
     for (const auto& r : rows) {

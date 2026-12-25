@@ -1,5 +1,6 @@
 #include "repositories/LogRepository.h"
 #include "db/DbClient.h"
+#include "db/Query.h"
 
 #include <drogon/orm/DbClient.h>
 
@@ -51,15 +52,7 @@ std::vector<LogEntry> LogRepository::list(const LogFilter& f) {
     }
 
     sql << " ORDER BY timestamp DESC LIMIT " << f.limit << " OFFSET " << f.offset;
-    auto rows = [&]() -> drogon::orm::Result {
-        switch (params.size()) {
-        case 2: return db->execSqlSync(sql.str(),  params[0].c_str(),  params[1].c_str());
-        case 3: return db->execSqlSync(sql.str(),  params[0].c_str(),  params[1].c_str(),  params[2].c_str());
-        case 4: return db->execSqlSync(sql.str(),  params[0].c_str(),  params[1].c_str(),  params[2].c_str(),  params[3].c_str());
-        case 5: return db->execSqlSync(sql.str(),  params[0].c_str(),  params[1].c_str(),  params[2].c_str(),  params[3].c_str(),  params[4].c_str());
-        default: return db->execSqlSync(sql.str(),  params[0].c_str(),  params[1].c_str());
-            }
-    }();
+    auto rows = db::exec_params(db, sql.str(), params);
 
     std::vector<LogEntry> out;
     for (const auto& r : rows) out.push_back(row_to_log(r));

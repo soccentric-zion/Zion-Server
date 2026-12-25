@@ -1,5 +1,6 @@
 #include "repositories/ResultRepository.h"
 #include "db/DbClient.h"
+#include "db/Query.h"
 
 #include <drogon/orm/DbClient.h>
 #include <spdlog/spdlog.h>
@@ -184,22 +185,7 @@ std::vector<Result> ResultRepository::list(const ResultFilter& f) {
     sql << " ORDER BY timestamp ASC LIMIT " << f.limit
         << " OFFSET " << f.offset;
 
-    // Build a variadic call dynamically based on param count.
-    // Drogon's execSqlSync is variadic; we support up to 8 bind params.
-    const std::string query = sql.str();
-
-    auto call = [&]() -> drogon::orm::Result {
-        switch (params.size()) {
-        case 1: return db->execSqlSync(query, params[0].c_str());
-        case 2: return db->execSqlSync(query, params[0].c_str(), params[1].c_str());
-        case 3: return db->execSqlSync(query, params[0].c_str(), params[1].c_str(), params[2].c_str());
-        case 4: return db->execSqlSync(query, params[0].c_str(), params[1].c_str(), params[2].c_str(), params[3].c_str());
-        case 5: return db->execSqlSync(query, params[0].c_str(), params[1].c_str(), params[2].c_str(), params[3].c_str(), params[4].c_str());
-        case 6: return db->execSqlSync(query, params[0].c_str(), params[1].c_str(), params[2].c_str(), params[3].c_str(), params[4].c_str(), params[5].c_str());
-        default: return db->execSqlSync(query, params[0].c_str(), params[1].c_str());
-        }
-    };
-    auto db_rows = call();
+    auto db_rows = db::exec_params(db, sql.str(), params);
 
     std::vector<Result> out;
     out.reserve(db_rows.size());
