@@ -81,6 +81,12 @@ configure_file("${CMAKE_SOURCE_DIR}/cmake/version.hpp.in" "${GENERATED_DIR}/vers
 ) # ── Migration resources ───────────────────────────────────────────────────────
 # Embed the migrations directory path so MigrationRunner can find SQL files.
 set(MIGRATIONS_DIR "${CMAKE_SOURCE_DIR}/migrations") # ── Collect source files ───────────────────────────────────────────────────────
+
+# HAL's module list ships with the server, in the build tree and when installed.
+configure_file("${PROTO_SRC_DIR}/registry/modules.yaml"
+    "${CMAKE_BINARY_DIR}/share/zion/modules.yaml" COPYONLY)
+install(FILES "${PROTO_SRC_DIR}/registry/modules.yaml" DESTINATION share/zion)
+
 file(GLOB_RECURSE ZION_CORE_SRCS "${CMAKE_SOURCE_DIR}/src/config/*.cc" "${CMAKE_SOURCE_DIR}/src/logging/*.cc" "${CMAKE_SOURCE_DIR}/src/registry/*.cc" "${CMAKE_SOURCE_DIR}/src/db/*.cc" "${CMAKE_SOURCE_DIR}/src/repositories/*.cc" "${CMAKE_SOURCE_DIR}/src/services/*.cc" "${CMAKE_SOURCE_DIR}/src/grpc_server/*.cc" "${CMAKE_SOURCE_DIR}/src/rest_api/*.cc" "${CMAKE_SOURCE_DIR}/src/orchestration/*.cc" "${CMAKE_SOURCE_DIR}/src/util/*.cc"
 ) # ── Core library ──────────────────────────────────────────────────────────────
 add_library(zion-core STATIC ${ZION_CORE_SRCS})

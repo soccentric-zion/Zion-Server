@@ -39,7 +39,6 @@
 #include <csignal>
 #include <atomic>
 #include <thread>
-#include <filesystem>
 
 // ------------------------------------------------------------------
 // Signal handling
@@ -86,12 +85,15 @@ int main() {
 
     // --- Module Registry ---
     zion::ModuleRegistry registry;
-    if (!settings.registry_path.empty() &&
-        std::filesystem::exists(settings.registry_path)) {
+    try {
         registry.load(settings.registry_path);
-        spdlog::info("Module registry loaded: {} modules", registry.size());
-    } else {
-        spdlog::warn("No module registry found at '{}'", settings.registry_path);
+    } catch (const std::exception& e) {
+        spdlog::critical("{}", e.what());
+        return 1;
+    }
+    if (registry.size() == 0) {
+        spdlog::critical("No modules in '{}'", settings.registry_path);
+        return 1;
     }
 
     // --- Services ---

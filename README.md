@@ -97,7 +97,7 @@ cmake --build build/asan
 | `ZION_DB_USER` | `zion` | DB username |
 | `ZION_DB_PASSWORD` | *(required)* | DB password |
 | `ZION_SESSION_SECRET` | *(required, ≥32 chars)* | Session signing key |
-| `ZION_REGISTRY_PATH` | `registry.yaml` | Module registry YAML |
+| `ZION_REGISTRY_PATH` | the `share/zion/modules.yaml` shipped with the server | Module list; the server does not start without it |
 | `ZION_OTA_STORAGE_PATH` | `/var/zion/ota` | OTA artifact directory |
 | `ZION_LOG_LEVEL` | `info` | Log level (trace/debug/info/warn/error) | --- ## Module Registry Modules are declared in a YAML file (path set by `ZION_REGISTRY_PATH`): ```yaml
 modules: - id: "com.example.temperature" name: "Temperature Monitor" description: "Reads temperature from sensor A" version: "1.2.0" result_type_url: "type.googleapis.com/zion.TempResult" config_type_url: "type.googleapis.com/zion.TempConfig" modes: ["single_shot", "monitoring"]

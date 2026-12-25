@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <filesystem>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -50,6 +51,16 @@ std::vector<std::string> split_csv(const std::string& s) {
         if (!tok.empty()) out.push_back(std::move(tok));
     }
     return out;
+}
+
+// The module list installed with the server: ../share/zion next to the binary
+// when installed, share/zion next to it in the build tree.
+std::string default_registry_path() {
+    std::error_code ec;
+    const auto dir = std::filesystem::read_symlink("/proc/self/exe", ec).parent_path();
+    const auto installed = dir.parent_path() / "share/zion/modules.yaml";
+    if (std::filesystem::exists(installed, ec)) return installed.string();
+    return (dir / "share/zion/modules.yaml").string();
 }
 
 }  // namespace
@@ -110,7 +121,7 @@ Settings load_settings() {
     // Misc
     s.log_level        = env_str("ZION_LOG_LEVEL",           "info");
     s.shutdown_timeout = env_u32("ZION_SHUTDOWN_TIMEOUT_SEC", 30);
-    s.registry_path    = env_str("ZION_REGISTRY_PATH",       "../protos/registry/modules.yaml");
+    s.registry_path    = env_str("ZION_REGISTRY_PATH",       default_registry_path());
     s.cors_origins     = env_str("ZION_CORS_ORIGINS",        "http://localhost:3000");
     s.cors_origin_list = split_csv(s.cors_origins);
 

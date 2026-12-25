@@ -1,4 +1,5 @@
 // tests/unit/registry/ModuleRegistryTest.cc
+#include "config/Settings.h"
 #include "registry/ModuleRegistry.h"
 #include <gtest/gtest.h>
 #include <fstream>
@@ -52,4 +53,17 @@ modules:
     reg.load(tmp.string());
     EXPECT_EQ(reg.size(), 0u);
     std::filesystem::remove(tmp);
+}
+
+// With no ZION_REGISTRY_PATH the server reads the HAL list shipped with it.
+TEST(ModuleRegistryTest, DefaultPathHasEveryHalModule) {
+    ::setenv("ZION_SESSION_SECRET", "0123456789012345678901234567890123", 1);
+    ::unsetenv("ZION_REGISTRY_PATH");
+    ModuleRegistry reg;
+    reg.load(zion::load_settings().registry_path);
+    EXPECT_GE(reg.size(), 53u);
+    const auto cpu = reg.find("cpu");
+    ASSERT_TRUE(cpu.has_value());
+    EXPECT_EQ(cpu->config_type_url, "type.googleapis.com/hal.modules.cpu.Config");
+    EXPECT_EQ(cpu->result_type_url, "type.googleapis.com/hal.modules.cpu.Result");
 }
