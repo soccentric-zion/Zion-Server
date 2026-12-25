@@ -68,7 +68,7 @@ struct Settings {
     std::string         log_level       = "info";
     uint32_t            shutdown_timeout = 30;  // seconds
     std::string         registry_path   = "../protos/registry/modules.yaml";
-    std::string         cors_origins    = "http://localhost:3000";
+    std::string         cors_origins    = "http://localhost:3010";
     std::vector<std::string> cors_origin_list;  // parsed from cors_origins
 
     // Convenience helpers

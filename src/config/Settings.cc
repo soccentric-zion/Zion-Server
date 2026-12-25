@@ -123,7 +123,7 @@ Settings load_settings() {
     s.log_level        = env_str("ZION_LOG_LEVEL",           "info");
     s.shutdown_timeout = env_u32("ZION_SHUTDOWN_TIMEOUT_SEC", 30);
     s.registry_path    = env_str("ZION_REGISTRY_PATH",       default_registry_path());
-    s.cors_origins     = env_str("ZION_CORS_ORIGINS",        "http://localhost:3000");
+    s.cors_origins     = env_str("ZION_CORS_ORIGINS",        "http://localhost:3010");
     s.cors_origin_list = split_csv(s.cors_origins);
 
     return s;
