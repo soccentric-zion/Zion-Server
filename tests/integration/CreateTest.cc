@@ -17,6 +17,7 @@ protected:
     void SetUp() override {
         if (!zion::test::have_test_db()) GTEST_SKIP() << "ZION_TEST_DB_HOST not set";
         zion::test::connect_empty_db();
+        ::setenv("ZION_SESSION_SECRET", "0123456789012345678901234567890123", 1);
         zion::db::MigrationRunner{ZION_MIGRATIONS_DIR}.run();
     }
 
@@ -43,17 +44,73 @@ protected:
     drogon::HttpResponsePtr resp;
 };
 
+// A run keeps its own copy of what it executes.
 TEST_F(CreateTest, Run) {
+    zion::ModuleRegistry registry;
+    registry.load(zion::load_settings().registry_path);
+    zion::ModuleService modules{registry};
+    zion::ConfigService configs;
     zion::RunService svc;
-    zion::rest::RunsController api{svc};
+    zion::rest::RunsController api{svc, configs, modules};
+
+    // As the Dashboard saves it.
+    zion::TestConfig config;
+    config.name = "gpio check";
+    config.mode = "long_run";
+    config.common_config_json = R"({"interval_ms":500,"duration_ms":2000})";
+    config.modules_json =
+        R"([{"module_id":"gpio","config":{"test_names":["testGpioout1"]}},
+            {"module_id":"cpu","enabled":false}])";
+    config = configs.create(config, "");
+
     Json::Value body;
-    body["config_id"] = "11111111-1111-1111-1111-111111111111";
-    body["mode"] = "single_shot";
+    body["config_id"] = config.id;
     api.create(request(body), into(resp));
     const auto run = svc.get_run(created(resp)["id"].asString());
-    EXPECT_EQ(run.mode, "single_shot");
-    EXPECT_NE(run.test_config_snapshot_json.find(body["config_id"].asString()),
-              std::string::npos);
+    EXPECT_EQ(run.name, "gpio check");
+    EXPECT_EQ(run.mode, "long_run");
+
+    const auto spec = (*resp->getJsonObject())["selection"];
+    EXPECT_EQ(spec["interval_ms"].asInt(), 500);
+    EXPECT_EQ(spec["duration_ms"].asInt(), 2000);
+    ASSERT_EQ(spec["modules"].size(), 1u);
+    EXPECT_EQ(spec["modules"][0]["module_id"].asString(), "gpio");
+    ASSERT_EQ(spec["modules"][0]["test_names"].size(), 1u);
+    EXPECT_EQ(spec["modules"][0]["test_names"][0].asString(), "testGpioout1");
+
+    // Changing the config afterwards does not change the run.
+    config.modules_json = R"([{"module_id":"cpu"}])";
+    configs.update(config, "");
+    EXPECT_EQ(svc.get_run(run.id).test_config_snapshot_json, run.test_config_snapshot_json);
+}
+
+TEST_F(CreateTest, RunIsRejected) {
+    zion::ModuleRegistry registry;
+    registry.load(zion::load_settings().registry_path);
+    zion::ModuleService modules{registry};
+    zion::ConfigService configs;
+    zion::RunService svc;
+    zion::rest::RunsController api{svc, configs, modules};
+
+    auto status_for = [&](const std::string& config_id) {
+        Json::Value body;
+        body["config_id"] = config_id;
+        api.create(request(body), into(resp));
+        return resp->getStatusCode();
+    };
+    auto saved = [&](const std::string& modules_json) {
+        zion::TestConfig c;
+        c.name = "c";
+        c.modules_json = modules_json;
+        return configs.create(c, "").id;
+    };
+
+    EXPECT_EQ(status_for(""), drogon::k422UnprocessableEntity);
+    EXPECT_EQ(status_for("11111111-1111-4111-8111-111111111111"), drogon::k404NotFound);
+    EXPECT_EQ(status_for(saved("[]")), drogon::k422UnprocessableEntity);
+    EXPECT_EQ(status_for(saved(R"([{"module_id":"warp_drive"}])")),
+              drogon::k422UnprocessableEntity);
+    EXPECT_TRUE(svc.list_runs({}).empty());
 }
 
 TEST_F(CreateTest, Config) {

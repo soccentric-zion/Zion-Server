@@ -15,6 +15,8 @@ public:
     std::optional<ModuleInfo> get(const std::string& module_id) const;
     bool validate(const std::string& module_id) const;
 
+    const ModuleRegistry& registry() const { return registry_; }
+
 private:
     const ModuleRegistry& registry_;
 };

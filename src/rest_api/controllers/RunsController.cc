@@ -1,8 +1,10 @@
 #include "rest_api/controllers/RunsController.h"
+#include "orchestration/RunSpec.h"
 #include "repositories/ResultRepository.h"
 #include "util/Errors.h"
 #include "util/ModeName.h"
 #include "util/ResultConvert.h"
+#include "util/Uuid.h"
 #include <drogon/HttpResponse.h>
 #include <drogon/utils/Utilities.h>
 #include <json/json.h>
@@ -50,6 +52,13 @@ static Json::Value run_to_json(const Run& r) {
         else v["tags"] = Json::objectValue;
     } else {
         v["tags"] = Json::objectValue;
+    }
+    // The modules and tests this run executes.
+    Json::Value selection;
+    std::string errs;
+    std::istringstream snapshot(r.test_config_snapshot_json);
+    if (Json::parseFromStream(Json::CharReaderBuilder{}, snapshot, &selection, &errs)) {
+        v["selection"] = selection;
     }
     return v;
 }
@@ -138,9 +147,20 @@ static void append_csv_rows(std::ostringstream& out, const Result& r,
     }
 }
 
+static drogon::HttpResponsePtr error_response(drogon::HttpStatusCode code,
+                                              const std::string& message) {
+    Json::Value body;
+    body["error"] = message;
+    auto resp = drogon::HttpResponse::newHttpJsonResponse(body);
+    resp->setStatusCode(code);
+    return resp;
+}
+
 // ── Controller methods ────────────────────────────────────────────────────────
 
-RunsController::RunsController(RunService& svc) : svc_(svc) {}
+RunsController::RunsController(RunService& svc, ConfigService& configs,
+                               ModuleService& modules)
+    : svc_(svc), configs_(configs), modules_(modules) {}
 
 void RunsController::list(const drogon::HttpRequestPtr& req,
                            std::function<void(const drogon::HttpResponsePtr&)>&& cb) {
@@ -163,16 +183,29 @@ void RunsController::list(const drogon::HttpRequestPtr& req,
 void RunsController::create(const drogon::HttpRequestPtr& req,
                               std::function<void(const drogon::HttpResponsePtr&)>&& cb) {
     auto body = req->getJsonObject();
-    std::string config_id = body ? (*body)["config_id"].asString() : "";
-    std::string mode      = normalize_mode(body ? (*body)["mode"].asString() : "single_shot");
-    std::string user_id   = req->getAttributes()->get<std::string>("user_id");
-    // The snapshot column is JSON, so a bare id cannot be stored in it.
-    Json::Value snapshot{Json::objectValue};
-    if (!config_id.empty()) snapshot["config_id"] = config_id;
-    auto run = svc_.start_run(Json::FastWriter{}.write(snapshot), mode, mode, user_id);
-    auto resp = drogon::HttpResponse::newHttpJsonResponse(run_to_json(run));
-    resp->setStatusCode(drogon::k201Created);
-    cb(resp);
+    const Json::Value in = body ? *body : Json::Value{Json::objectValue};
+    const std::string config_id = in["config_id"].asString();
+    const std::string user_id   = req->getAttributes()->get<std::string>("user_id");
+    try {
+        if (!util::is_valid_uuid(config_id)) throw ValidationError("config_id is required");
+        const auto config = configs_.get(config_id);
+        const std::string mode = in["mode"].asString().empty()
+                                     ? config.mode
+                                     : normalize_mode(in["mode"].asString());
+        const auto spec =
+            orchestration::build_run_spec(config, mode, modules_.registry());
+        const std::string name =
+            in["name"].asString().empty() ? config.name : in["name"].asString();
+        const auto run =
+            svc_.start_run(Json::FastWriter{}.write(spec), mode, name, user_id);
+        auto resp = drogon::HttpResponse::newHttpJsonResponse(run_to_json(run));
+        resp->setStatusCode(drogon::k201Created);
+        cb(resp);
+    } catch (const NotFoundError& e) {
+        cb(error_response(drogon::k404NotFound, e.what()));
+    } catch (const ValidationError& e) {
+        cb(error_response(drogon::k422UnprocessableEntity, e.what()));
+    }
 }
 
 void RunsController::get(const drogon::HttpRequestPtr& /*req*/,
