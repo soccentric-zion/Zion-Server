@@ -1,4 +1,5 @@
 #include "rest_api/DrogonAppFactory.h"
+#include "rest_api/Cors.h"
 #include "rest_api/filters/AuthFilter.h"
 #include "rest_api/controllers/HealthController.h"
 #include "rest_api/controllers/AuthController.h"
@@ -62,6 +63,7 @@ void configure_drogon_app(const Settings&      settings,
     app.registerController(std::make_shared<BackupController>());
     app.registerController(std::make_shared<SettingsController>());
 
+    enable_cors(settings.cors_origin_list);
     if (!settings.cors_origins.empty()) {
         spdlog::info("CORS configured for: {}", settings.cors_origins);
     }
