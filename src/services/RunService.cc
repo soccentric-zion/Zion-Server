@@ -270,13 +270,20 @@ void RunService::delete_run(const std::string& run_id,
 
 int RunService::reconcile_stale_runs() {
     int count = 0;
-    for (const char* stale_status : {"running", "queued"}) {
+    for (const char* status : {"queued", "running", "paused"}) {
         RunFilter f;
-        f.status = stale_status;
-        auto stale = run_repo_.list(f);
-        for (const auto& r : stale) {
-            run_repo_.update_status(r.id, "failed",
-                                    "Server restarted — run was interrupted");
+        f.status = status;
+        f.limit = 1000;
+        for (const auto& r : run_repo_.list(f)) {
+            const bool sent = r.status != "queued" && run_repo_.has_modules(r.id);
+            if (sent && !run_repo_.unfinished_modules(r.id).empty()) continue;
+            if (!sent) {
+                complete_run(r.id, "failed", "Server restarted before the run was sent");
+            } else if (run_repo_.has_failed_results(r.id)) {
+                complete_run(r.id, "failed", "some tests did not pass");
+            } else {
+                complete_run(r.id, "completed");
+            }
             ++count;
         }
     }

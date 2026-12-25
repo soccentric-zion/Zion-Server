@@ -50,6 +50,7 @@ public:
     // False if the run has no such unfinished module.
     bool finish_module(const std::string& run_id, const std::string& module_id);
     std::vector<std::string> unfinished_modules(const std::string& run_id);
+    bool has_modules(const std::string& run_id);
     // Any result with status FAIL, ERROR or TIMEOUT.
     bool has_failed_results(const std::string& run_id);
     void update_notes(const std::string& id, const std::string& notes);

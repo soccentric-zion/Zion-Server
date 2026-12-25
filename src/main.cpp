@@ -121,12 +121,9 @@ int main() {
                                                    board_svc};
     zion::RetentionScheduler             retention{run_svc};
 
-    // Reconcile any runs that were left in 'running'/'queued' state from a previous crash.
-    {
-        int stale = run_svc.reconcile_stale_runs();
-        if (stale > 0) {
-            spdlog::warn("Reconciled {} stale run(s) to 'failed' on startup", stale);
-        }
+    // Runs a previous server left open; the board's hello settles the others.
+    if (const int settled = run_svc.reconcile_stale_runs(); settled > 0) {
+        spdlog::warn("Settled {} run(s) left open by the previous server", settled);
     }
 
     target_svc.set_offline();  // no board is connected yet

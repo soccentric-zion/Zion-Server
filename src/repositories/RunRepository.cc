@@ -141,6 +141,12 @@ std::vector<std::string> RunRepository::unfinished_modules(const std::string& ru
     return out;
 }
 
+bool RunRepository::has_modules(const std::string& run_id) {
+    auto rows = db::get_db_client()->execSqlSync(
+        "SELECT 1 FROM run_modules WHERE run_id=$1::UUID LIMIT 1", run_id.c_str());
+    return !rows.empty();
+}
+
 bool RunRepository::has_failed_results(const std::string& run_id) {
     auto rows = db::get_db_client()->execSqlSync(
         "SELECT 1 FROM results WHERE run_id=$1::UUID AND status IN (2, 3, 4) LIMIT 1",

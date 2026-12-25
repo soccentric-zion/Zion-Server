@@ -288,3 +288,16 @@ TEST_F(BoardRunTest, RunsTheBoardForgotFail) {
     ASSERT_EQ(sent.size(), 1u);  // the part of a failed run still going
     EXPECT_EQ(sent[0].stop_run().run_id(), broken.id + "/cpu");
 }
+
+TEST_F(BoardRunTest, RunsSurviveAServerRestart) {
+    connect();
+    const auto going = board.start_run(spec_for({"gpio"}, "long_run"), "r", "");
+    const auto paused = board.start_run(spec_for({"cpu"}, "long_run"), "r", "");
+    board.pause_run(paused.id, "");
+    const auto unsent = runs.start_run("{}", "single_shot", "r", "");
+
+    EXPECT_EQ(runs.reconcile_stale_runs(), 1);
+    EXPECT_EQ(runs.get_run(going.id).status, "running");
+    EXPECT_EQ(runs.get_run(paused.id).status, "paused");
+    EXPECT_EQ(runs.get_run(unsent.id).status, "failed");
+}

@@ -120,9 +120,9 @@ public:
 
     void delete_run(const std::string& run_id, const std::string& actor_user_id);
 
-    // On-startup reconciliation: mark any runs still in 'running' or 'queued'
-    // state as 'failed' (the server crashed before completing them).
-    // Returns the number of runs reconciled.
+    // At startup, settles the open runs no board can finish: queued ones (never
+    // sent) and ones with nothing left to wait for. The rest keep going; the
+    // board's hello says what became of them. Returns how many were settled.
     int reconcile_stale_runs();
 
 private:
