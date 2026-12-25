@@ -74,6 +74,14 @@ RUN git clone --depth=1 --branch v1.30.2 \
            $(pkg-config --cflags protobuf) -lprotoc -lprotobuf \
     && rm -rf /tmp/grpc
 
+# ─── pg_dump, for the database backup ────────────────────────────────────────
+# Must not be older than the PostgreSQL server (16); Ubuntu 22.04 has 14. The
+# PostgreSQL project's apt repository is added with Ubuntu's own script and key.
+RUN apt-get update && apt-get install -y postgresql-common \
+    && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+    && apt-get install -y postgresql-client-16 \
+    && rm -rf /var/lib/apt/lists/*
+
 # ─── Non-root user (mirrors host UID/GID for bind-mount ownership) ───────────
 RUN groupadd -g ${GID} zion \
     && useradd -m --no-log-init --uid ${UID} --gid ${GID} zion \

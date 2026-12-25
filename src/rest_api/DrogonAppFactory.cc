@@ -55,7 +55,7 @@ void configure_drogon_app(const Settings&      settings,
     app.registerController(std::make_shared<SchedulesController>(schedule_svc));
     app.registerController(std::make_shared<TemplatesController>(template_svc));
     app.registerController(std::make_shared<AlertsController>());
-    app.registerController(std::make_shared<BackupController>());
+    app.registerController(std::make_shared<BackupController>(settings.db));
     app.registerController(std::make_shared<SettingsController>());
 
     enable_cors(settings.cors_origin_list);
