@@ -10,20 +10,6 @@ ClientServiceImpl::ClientServiceImpl(LogService& log_svc,
                                      orchestration::BoardService& board)
     : log_svc_(log_svc), board_(board) {}
 
-// ── Handle a LogBatch ────────────────────────────────────────────────────────
-
-void ClientServiceImpl::handle_log_batch(const acadia::stream::LogBatch& batch) {
-    for (const auto& line : batch.lines()) {
-        LogEntry e;
-        e.run_id   = orchestration::run_id_of(
-            line.run_id().empty() ? batch.run_id() : line.run_id());
-        e.source   = line.source();
-        e.severity = line.level();
-        e.message  = line.text();
-        log_svc_.ingest(e);
-    }
-}
-
 // ── Connect (bidi stream) ─────────────────────────────────────────────────────
 
 ::grpc::Status ClientServiceImpl::Connect(
@@ -67,7 +53,7 @@ void ClientServiceImpl::handle_log_batch(const acadia::stream::LogBatch& batch) 
         case acadia::stream::ClientMessage::kLogBatch: {
             const auto& batch = msg.log_batch();
             try {
-                handle_log_batch(batch);
+                log_svc_.ingest_board_batch(batch);
             } catch (const std::exception& e) {
                 spdlog::error("client_svc: storing logs failed: {}", e.what());
                 break;  // not acknowledged: sent again later

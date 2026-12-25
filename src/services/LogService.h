@@ -1,6 +1,9 @@
 #pragma once
 // services/LogService.h — log ingestion and query.
 #include "repositories/LogRepository.h"
+
+#include "client_service.pb.h"
+
 #include <atomic>
 #include <cstdint>
 #include <functional>
@@ -17,6 +20,9 @@ class LogService {
 public:
     // Ingest a log entry (called from gRPC LogIngest handler).
     LogEntry ingest(const LogEntry& e);
+
+    // The lines of one batch from the board.
+    void ingest_board_batch(const acadia::stream::LogBatch& batch);
 
     std::vector<LogEntry> list(const LogFilter& f);
 

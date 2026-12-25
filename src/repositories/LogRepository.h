@@ -14,6 +14,7 @@ struct LogEntry {
     std::string message;
     std::string metadata_json;
     std::string run_id;  // empty if not correlated
+    int64_t     time_us = 0;  // on insert: when it happened; 0 means now
 };
 
 struct LogFilter {

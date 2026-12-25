@@ -1,13 +1,23 @@
 #include "rest_api/controllers/LogsController.h"
+#include <drogon/HttpAppFramework.h>
 #include <drogon/HttpResponse.h>
 #include <json/json.h>
-#include <condition_variable>
-#include <cstring>
 #include <memory>
 #include <mutex>
-#include <queue>
 
 namespace zion::rest {
+
+static Json::Value log_entry_to_json(const LogEntry& e) {
+    Json::Value v;
+    v["id"]        = e.id;
+    v["run_id"]    = e.run_id;
+    v["source"]    = e.source;
+    v["level"]     = e.severity;
+    v["severity"]  = e.severity;
+    v["message"]   = e.message;
+    v["timestamp"] = e.timestamp;
+    return v;
+}
 
 LogsController::LogsController(LogService& svc) : svc_(svc) {}
 
@@ -23,101 +33,53 @@ void LogsController::list(const drogon::HttpRequestPtr& req,
 
     auto entries = svc_.list(f);
     Json::Value arr{Json::arrayValue};
-    for (const auto& e : entries) {
-        Json::Value v;
-        v["id"]        = e.id;
-        v["run_id"]    = e.run_id;
-        v["level"]     = e.severity;
-        v["message"]   = e.message;
-        v["timestamp"] = e.timestamp;
-        arr.append(v);
-    }
+    for (const auto& e : entries) arr.append(log_entry_to_json(e));
     Json::Value resp;
     resp["logs"] = arr;
     cb(drogon::HttpResponse::newHttpJsonResponse(resp));
 }
 
-static Json::Value log_entry_to_json(const LogEntry& e) {
-    Json::Value v;
-    v["id"]        = e.id;
-    v["run_id"]    = e.run_id;
-    v["source"]    = e.source;
-    v["level"]     = e.severity;
-    v["severity"]  = e.severity;
-    v["message"]   = e.message;
-    v["timestamp"] = e.timestamp;
-    return v;
-}
 
-// SSE context for log tail streaming.
 namespace {
-struct LogSseCtx {
-    std::mutex              mtx;
-    std::condition_variable cv;
-    std::queue<std::string> msgs;
-    bool                    done{false};
+// What one viewer of the live tail shares with the log service.
+struct Tail {
+    std::mutex                               mutex;
+    std::shared_ptr<drogon::ResponseStream>  out;
+    bool                                     gone = false;
+
+    void write(const std::string& text) {
+        std::lock_guard lock{mutex};
+        if (!gone && !out->send(text)) gone = true;
+    }
 };
 }  // namespace
 
-void LogsController::tail(const drogon::HttpRequestPtr& req,
+void LogsController::tail(const drogon::HttpRequestPtr& /*req*/,
                            std::function<void(const drogon::HttpResponsePtr&)>&& cb,
                            std::string run_id) {
-    // Filter context for this tail subscription (run_id may be empty = all logs).
-    auto ctx = std::make_shared<LogSseCtx>();
-
-    // Push a connected event immediately.
-    {
-        std::lock_guard lk(ctx->mtx);
-        std::string connected = "event: connected\ndata: {\"status\":\"connected\"}\n\n";
-        ctx->msgs.push(std::move(connected));
-    }
-    ctx->cv.notify_one();
-
-    // Subscribe to broadcast log entries.
-    Json::StreamWriterBuilder fwb;
-    fwb["indentation"] = "";
-    uint64_t sub_id = svc_.subscribe([ctx, run_id, fwb](const LogEntry& e) {
-        // If a run_id filter is set, skip entries not matching it.
-        if (!run_id.empty() && e.run_id != run_id) return;
-        std::ostringstream ss;
-        std::unique_ptr<Json::StreamWriter>(fwb.newStreamWriter())->write(log_entry_to_json(e), &ss);
-        std::string line = "event: log\ndata: " + ss.str() + "\n\n";
-        {
-            std::lock_guard lk(ctx->mtx);
-            ctx->msgs.push(std::move(line));
-        }
-        ctx->cv.notify_one();
-    });
-
-    auto resp = drogon::HttpResponse::newStreamResponse(
-        [ctx, sub_id_captured = sub_id, &svc = svc_](char* buf, std::size_t len) mutable -> std::size_t {
-            std::unique_lock lk(ctx->mtx);
-            ctx->cv.wait_for(lk, std::chrono::seconds(20), [&]{
-                return !ctx->msgs.empty() || ctx->done;
+    auto resp = drogon::HttpResponse::newAsyncStreamResponse(
+        [&svc = svc_, run_id](drogon::ResponseStreamPtr out) {
+            auto tail = std::make_shared<Tail>();
+            tail->out = std::move(out);
+            tail->write("event: connected\ndata: {\"status\":\"connected\"}\n\n");
+            const uint64_t sub_id = svc.subscribe([tail, run_id](const LogEntry& e) {
+                if (!run_id.empty() && e.run_id != run_id) return;
+                Json::StreamWriterBuilder builder;
+                builder["indentation"] = "";
+                tail->write("event: log\ndata: " +
+                            Json::writeString(builder, log_entry_to_json(e)) + "\n\n");
             });
-            if (ctx->msgs.empty()) {
-                if (ctx->done) {
-                    svc.unsubscribe(sub_id_captured);
-                    return 0;
-                }
-                static const char ka[] = ": keepalive\n\n";
-                static const std::size_t ka_len = sizeof(ka) - 1;
-                std::size_t n = std::min(ka_len, len);
-                std::memcpy(buf, ka, n);
-                return n;
-            }
-            std::string msg = std::move(ctx->msgs.front());
-            ctx->msgs.pop();
-            lk.unlock();
-            std::size_t n = std::min(msg.size(), len);
-            std::memcpy(buf, msg.data(), n);
-            return n;
-        },
-        /*attachmentFileName=*/"",
-        drogon::CT_CUSTOM,
-        "text/event-stream");
+            auto* loop = drogon::app().getLoop();
+            auto timer = std::make_shared<trantor::TimerId>();
+            *timer = loop->runEvery(15.0, [&svc, tail, sub_id, loop, timer] {
+                tail->write(": keepalive\n\n");
+                if (std::lock_guard lock{tail->mutex}; !tail->gone) return;
+                svc.unsubscribe(sub_id);
+                loop->invalidateTimer(*timer);
+            });
+        });
+    resp->setContentTypeString("text/event-stream");
     resp->addHeader("Cache-Control", "no-cache");
-    if (!run_id.empty()) resp->addHeader("X-Zion-Run-Id", run_id);
     cb(resp);
 }
 

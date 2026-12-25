@@ -1,11 +1,41 @@
 #include "services/LogService.h"
 
+#include "orchestration/BoardService.h"
+
 namespace zion {
 
 LogEntry LogService::ingest(const LogEntry& e) {
     auto saved = log_repo_.insert(e);
     broadcast(saved);
     return saved;
+}
+
+namespace {
+
+// The database takes these names only.
+std::string severity_of(const std::string& level) {
+    for (const char* known : {"trace", "debug", "info", "warn", "error", "critical"}) {
+        if (level == known) return level;
+    }
+    if (level == "warning") return "warn";
+    if (level == "fatal") return "critical";
+    return "info";
+}
+
+}  // namespace
+
+void LogService::ingest_board_batch(const acadia::stream::LogBatch& batch) {
+    for (const auto& line : batch.lines()) {
+        LogEntry e;
+        // Empty for "_system": the line belongs to no run.
+        e.run_id   = orchestration::run_id_of(
+            line.run_id().empty() ? batch.run_id() : line.run_id());
+        e.source   = line.source().empty() ? "journald" : line.source();
+        e.severity = severity_of(line.level());
+        e.message  = line.text();
+        e.time_us  = line.timestamp().seconds() * 1'000'000 + line.timestamp().nanos() / 1000;
+        ingest(e);
+    }
 }
 
 std::vector<LogEntry> LogService::list(const LogFilter& f) {

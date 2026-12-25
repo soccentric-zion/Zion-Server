@@ -38,9 +38,6 @@ public:
 private:
     LogService& log_svc_;
     orchestration::BoardService& board_;
-
-    // Process a single LogBatch.
-    void handle_log_batch(const acadia::stream::LogBatch& batch);
 };
 
 }  // namespace zion::grpc

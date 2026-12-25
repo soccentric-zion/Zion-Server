@@ -23,13 +23,15 @@ LogEntry row_to_log(const drogon::orm::Row& r) {
 LogEntry LogRepository::insert(const LogEntry& e) {
     auto db = db::get_db_client();
     auto rows = db->execSqlSync(
-        "INSERT INTO log_entries (source, severity, message, metadata, run_id)"
-        " VALUES ($1, $2, $3, $4::JSONB, $5::UUID)"
+        "INSERT INTO log_entries (source, severity, message, metadata, run_id, timestamp)"
+        // A line of a deleted run is kept, without the run.
+        " VALUES ($1, $2, $3, $4::JSONB, (SELECT id FROM runs WHERE id = $5::UUID),"
+        "   COALESCE(to_timestamp(NULLIF($6::BIGINT, 0) / 1000000.0), NOW()))"
         " RETURNING id,  source,  severity,  timestamp::TEXT,  message,  metadata::TEXT, "
         "  run_id::TEXT", 
         e.source.c_str(),  e.severity.c_str(),  e.message.c_str(), 
         e.metadata_json.empty() ? "{}" : e.metadata_json.c_str(), 
-        db::or_null(e.run_id));
+        db::or_null(e.run_id), e.time_us);
     return row_to_log(rows[0]);
 }
 
