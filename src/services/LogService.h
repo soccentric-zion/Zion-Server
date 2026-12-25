@@ -36,7 +36,7 @@ public:
                                 const std::string& log_id,
                                 const std::string& note);
     std::vector<LogBookmark> list_bookmarks(const std::string& user_id);
-    void remove_bookmark(const std::string& id);
+    void remove_bookmark(const std::string& id, const std::string& user_id);
 
     SavedLogView create_view(const std::string& user_id,
                               const std::string& name,

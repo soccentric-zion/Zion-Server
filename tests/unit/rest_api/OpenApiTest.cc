@@ -62,7 +62,7 @@ TEST(OpenApiTest, DocumentsTheStatusCodesSent) {
 
     // The success code and the refusals of the operations that had them wrong.
     const std::vector<std::pair<std::string, std::string>> expected{
-        {"post /auth/login", "200 401"},         {"post /auth/logout", "200 401"},
+        {"post /auth/login", "200 400 401"},         {"post /auth/logout", "200 401"},
         {"patch /auth/password", "200 400 401 403 422"},
         {"post /auth/tokens", "200 401"},        {"delete /auth/tokens/{id}", "200 401 404"},
         {"get /target", "200 401 404"},          {"delete /target", "200 401 404"},

@@ -52,7 +52,7 @@ TEST_F(UnknownRemovalTest, NothingThereIsNotFound) {
     EXPECT_THROW(schedules.remove(kId, ""), zion::NotFoundError);
     EXPECT_THROW(notifications.mark_read(kId), zion::NotFoundError);
     EXPECT_THROW(auth.revoke_token(kId, ""), zion::NotFoundError);
-    EXPECT_THROW(logs.remove_bookmark(kId), zion::NotFoundError);
+    EXPECT_THROW(logs.remove_bookmark(kId, ""), zion::NotFoundError);
     EXPECT_EQ(value("SELECT COUNT(*) FROM audit_log"), "0");
 }
 

@@ -78,8 +78,8 @@ std::vector<LogBookmark> LogService::list_bookmarks(const std::string& user_id) 
     return log_repo_.list_bookmarks(user_id);
 }
 
-void LogService::remove_bookmark(const std::string& id) {
-    log_repo_.remove_bookmark(id);
+void LogService::remove_bookmark(const std::string& id, const std::string& user_id) {
+    log_repo_.remove_bookmark(id, user_id);
 }
 
 SavedLogView LogService::create_view(const std::string& user_id,

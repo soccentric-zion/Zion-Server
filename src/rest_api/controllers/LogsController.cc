@@ -176,10 +176,10 @@ void LogsController::create_bookmark(const drogon::HttpRequestPtr& req,
     cb(resp);
 }
 
-void LogsController::delete_bookmark(const drogon::HttpRequestPtr& /*req*/,
+void LogsController::delete_bookmark(const drogon::HttpRequestPtr& req,
                                       std::function<void(const drogon::HttpResponsePtr&)>&& cb,
                                       std::string id) {
-    svc_.remove_bookmark(id);
+    svc_.remove_bookmark(id, req->getAttributes()->get<std::string>("user_id"));
     Json::Value resp; resp["ok"] = true;
     cb(drogon::HttpResponse::newHttpJsonResponse(resp));
 }

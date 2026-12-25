@@ -18,8 +18,13 @@ AuthController::AuthController(AuthService& svc) : svc_(svc) {}
 void AuthController::login(const drogon::HttpRequestPtr& req,
                             std::function<void(const drogon::HttpResponsePtr&)>&& cb) {
     auto body = req->getJsonObject();
-    if (!body) {
-        cb(drogon::HttpResponse::newHttpJsonResponse(err_json("invalid json")));
+    const auto text = [&body](const char* key) {
+        return (*body)[key].isString() || (*body)[key].isNull();
+    };
+    if (!body || !body->isObject() || !text("username") || !text("password")) {
+        auto resp = drogon::HttpResponse::newHttpJsonResponse(err_json("invalid json"));
+        resp->setStatusCode(drogon::k400BadRequest);
+        cb(resp);
         return;
     }
     auto username = (*body)["username"].asString();

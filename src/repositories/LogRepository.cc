@@ -127,9 +127,11 @@ std::vector<LogBookmark> LogRepository::list_bookmarks(const std::string& user_i
     return out;
 }
 
-void LogRepository::remove_bookmark(const std::string& id) {
+void LogRepository::remove_bookmark(const std::string& id, const std::string& user_id) {
     auto db = db::get_db_client();
-    const auto done = db->execSqlSync("DELETE FROM log_bookmarks WHERE id=$1::UUID",  id.c_str());
+    const auto done = db->execSqlSync(
+        "DELETE FROM log_bookmarks WHERE id=$1::UUID AND user_id=NULLIF($2,'')::UUID",
+        id.c_str(), user_id.c_str());
     if (done.affectedRows() == 0) throw NotFoundError("bookmark " + id);
 }
 
