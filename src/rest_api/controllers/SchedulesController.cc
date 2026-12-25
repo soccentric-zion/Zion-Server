@@ -1,6 +1,7 @@
 #include "rest_api/controllers/SchedulesController.h"
 #include "util/Errors.h"
 #include <drogon/HttpResponse.h>
+#include <drogon/orm/Exception.h>
 #include <json/json.h>
 
 namespace zion::rest {
@@ -43,10 +44,22 @@ void SchedulesController::create(const drogon::HttpRequestPtr& req,
         s.run_at          = (*body)["run_at"].asString();
         s.enabled         = (*body).get("enabled", true).asBool();
     }
-    auto created = svc_.create(s, user_id);
-    auto resp = drogon::HttpResponse::newHttpJsonResponse(schedule_to_json(created));
-    resp->setStatusCode(drogon::k201Created);
-    cb(resp);
+    auto refuse = [&cb](const std::string& message) {
+        Json::Value err; err["error"] = message;
+        auto resp = drogon::HttpResponse::newHttpJsonResponse(err);
+        resp->setStatusCode(drogon::k422UnprocessableEntity);
+        cb(resp);
+    };
+    try {
+        auto created = svc_.create(s, user_id);
+        auto resp = drogon::HttpResponse::newHttpJsonResponse(schedule_to_json(created));
+        resp->setStatusCode(drogon::k201Created);
+        cb(resp);
+    } catch (const ValidationError& e) {
+        refuse(e.what());
+    } catch (const drogon::orm::DrogonDbException& e) {
+        refuse("run_at is not a date and time");
+    }
 }
 
 void SchedulesController::get(const drogon::HttpRequestPtr& /*req*/,

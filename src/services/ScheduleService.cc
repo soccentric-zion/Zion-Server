@@ -1,6 +1,7 @@
 #include "services/ScheduleService.h"
 #include "util/Errors.h"
 #include "util/Time.h"
+#include "util/Uuid.h"
 
 #include <chrono>
 #include <sstream>
@@ -10,6 +11,13 @@ namespace zion {
 Schedule ScheduleService::create(const Schedule& s, const std::string& actor_user_id) {
     Schedule copy = s;
     copy.created_by = actor_user_id;
+    if (copy.cron_expression.empty() == copy.run_at.empty()) {
+        throw ValidationError("give either cron_expression or run_at");
+    }
+    if (!util::is_valid_uuid(copy.template_id) || !templates_.find_by_id(copy.template_id)) {
+        throw ValidationError("template_id names no template");
+    }
+    if (!copy.run_at.empty()) copy.next_run_at = copy.run_at;  // one-time
     if (!copy.cron_expression.empty() && copy.next_run_at.empty()) {
         copy.next_run_at = compute_next_run(copy.cron_expression);
     }

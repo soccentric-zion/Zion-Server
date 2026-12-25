@@ -1,6 +1,7 @@
 #pragma once
 // services/ScheduleService.h
 #include "repositories/ScheduleRepository.h"
+#include "repositories/TemplateRepository.h"
 #include "repositories/AuditRepository.h"
 #include <optional>
 #include <string>
@@ -26,6 +27,7 @@ public:
 private:
     ScheduleRepository repo_;
     AuditRepository    audit_repo_;
+    TemplateRepository templates_;
 
     // Compute the next run timestamp for a cron expression.
     static std::string compute_next_run(const std::string& cron_expr);

@@ -1,5 +1,6 @@
 #include "repositories/ScheduleRepository.h"
 #include "db/DbClient.h"
+#include "db/Query.h"
 
 #include <drogon/orm/DbClient.h>
 
@@ -30,7 +31,7 @@ Schedule ScheduleRepository::create(const Schedule& s) {
         "  run_at::TEXT,  enabled,  last_run_at::TEXT,  next_run_at::TEXT, "
         "  created_at::TEXT,  created_by::TEXT", 
         s.template_id.c_str(),  s.cron_expression.c_str(),  s.run_at.c_str(),  s.enabled, 
-        s.next_run_at.c_str(),  s.created_by.empty() ? nullptr : s.created_by.c_str());
+        s.next_run_at.c_str(),  db::or_null(s.created_by));
     return row_to_sched(rows[0]);
 }
 
