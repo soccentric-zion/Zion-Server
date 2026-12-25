@@ -1,82 +1,22 @@
 #include "grpc_server/ClientServiceImpl.h"
-#include "util/ModeName.h"
-#include "util/Time.h"
-
-#include "google/protobuf/any.pb.h"
-
 #include <spdlog/spdlog.h>
 
 #include <chrono>
 #include <mutex>
-#include <thread>
 
 namespace zion::grpc {
 
-// Queue capacity: 1024 work items.  Each item holds a single TestResult.
-static constexpr std::size_t kQueueCapacity = 1024;
-
-ClientServiceImpl::ClientServiceImpl(RunService& run_svc, LogService& log_svc,
+ClientServiceImpl::ClientServiceImpl(LogService& log_svc,
                                      orchestration::BoardService& board)
-    : run_svc_(run_svc), log_svc_(log_svc), board_(board) {}
-
-// ── Handle a TestResultBatch ──────────────────────────────────────────────────
-
-void ClientServiceImpl::handle_result_batch(
-    const acadia::stream::TestResultBatch& batch,
-    BoundedQueue<IngestWork>&              queue) {
-
-    const std::string mode = util::mode_name(batch.mode());
-
-    for (const auto& sample : batch.samples()) {
-        const std::string type_url = sample.payload().type_url();
-        if (type_url.empty()) {
-            spdlog::debug("client_svc: empty payload type_url run_id={} module_id={}",
-                          batch.run_id(), batch.module_id());
-            continue;
-        }
-
-        constexpr std::string_view expected = "type.googleapis.com/hal.common.TestResult";
-        if (type_url != expected) {
-            spdlog::warn("client_svc: unexpected payload type_url='{}' run_id={}",
-                         type_url, batch.run_id());
-            continue;
-        }
-
-        hal::common::TestResult tr;
-        if (!sample.payload().UnpackTo(&tr)) {
-            spdlog::error("client_svc: failed to unpack TestResult run_id={} module_id={}",
-                          batch.run_id(), batch.module_id());
-            continue;
-        }
-
-        // UNSPECIFIED guard.
-        if (tr.output().status() == hal::common::TEST_STATUS_UNSPECIFIED) {
-            spdlog::warn("client_svc: UNSPECIFIED status rejected run_id={} module_id={}",
-                         batch.run_id(), batch.module_id());
-            continue;
-        }
-
-        IngestWork work;
-        work.run_id         = batch.run_id();
-        work.module_id      = batch.module_id();
-        work.module_version = "";  // Not provided in batch; resolved from registry at ingest.
-        work.mode           = mode;
-        work.tr             = std::move(tr);
-
-        if (!queue.enqueue(std::move(work))) {
-            // Queue closed — stream is shutting down.
-            spdlog::info("client_svc: queue closed, dropping sample run_id={}", batch.run_id());
-            return;
-        }
-    }
-}
+    : log_svc_(log_svc), board_(board) {}
 
 // ── Handle a LogBatch ────────────────────────────────────────────────────────
 
 void ClientServiceImpl::handle_log_batch(const acadia::stream::LogBatch& batch) {
     for (const auto& line : batch.lines()) {
         LogEntry e;
-        e.run_id   = line.run_id().empty() ? batch.run_id() : line.run_id();
+        e.run_id   = orchestration::run_id_of(
+            line.run_id().empty() ? batch.run_id() : line.run_id());
         e.source   = line.source();
         e.severity = line.level();
         e.message  = line.text();
@@ -91,7 +31,6 @@ void ClientServiceImpl::handle_log_batch(const acadia::stream::LogBatch& batch) 
     ::grpc::ServerReaderWriter<acadia::stream::ServerMessage,
                                 acadia::stream::ClientMessage>* stream) {
 
-    BoundedQueue<IngestWork> queue{kQueueCapacity};
     // The board service writes from REST threads while this thread sends acks.
     std::mutex write_mutex;
     auto write = [stream, &write_mutex](const acadia::stream::ServerMessage& m) {
@@ -99,22 +38,6 @@ void ClientServiceImpl::handle_log_batch(const acadia::stream::LogBatch& batch) 
         return stream->Write(m);
     };
     uint64_t session = 0;
-
-    // DB writer thread: drains the queue and persists results.
-    std::thread writer_thread{[&] {
-        while (true) {
-            auto work = queue.dequeue();
-            if (!work.has_value()) break;  // Queue closed.
-            try {
-                run_svc_.ingest_test_result(work->tr, work->run_id,
-                                             work->module_version, work->mode);
-            } catch (const std::exception& e) {
-                spdlog::error("client_svc: ingest error run_id={}: {}",
-                              work->run_id, e.what());
-                // Do not abort the stream for a single failed ingest.
-            }
-        }
-    }};
 
     acadia::stream::ClientMessage msg;
     while (!ctx->IsCancelled() && stream->Read(&msg)) {
@@ -129,9 +52,8 @@ void ClientServiceImpl::handle_log_batch(const acadia::stream::LogBatch& batch) 
 
         case acadia::stream::ClientMessage::kResultBatch: {
             const auto& batch = msg.result_batch();
-            handle_result_batch(batch, queue);
+            if (!board_.on_result_batch(batch)) break;  // sent again later
 
-            // Send BatchAck.
             acadia::stream::ServerMessage ack_msg;
             auto* ack = ack_msg.mutable_batch_ack();
             ack->set_run_id(batch.run_id());
@@ -139,19 +61,17 @@ void ClientServiceImpl::handle_log_batch(const acadia::stream::LogBatch& batch) 
             if (!write(ack_msg)) {
                 spdlog::warn("client_svc: failed to send BatchAck run_id={}", batch.run_id());
             }
-
-            // If terminal batch, finalize the run.
-            if (batch.terminal()) {
-                spdlog::info("client_svc: terminal batch run_id={} module_id={}",
-                             batch.run_id(), batch.module_id());
-                run_svc_.complete_run(batch.run_id(), "completed");
-            }
             break;
         }
 
         case acadia::stream::ClientMessage::kLogBatch: {
             const auto& batch = msg.log_batch();
-            handle_log_batch(batch);
+            try {
+                handle_log_batch(batch);
+            } catch (const std::exception& e) {
+                spdlog::error("client_svc: storing logs failed: {}", e.what());
+                break;  // not acknowledged: sent again later
+            }
 
             // Send LogBatchAck.
             acadia::stream::ServerMessage ack_msg;
@@ -188,10 +108,6 @@ void ClientServiceImpl::handle_log_batch(const acadia::stream::LogBatch& batch) 
     }
 
     board_.disconnect(session);
-
-    // Close the queue and wait for writer thread to flush.
-    queue.close();
-    if (writer_thread.joinable()) writer_thread.join();
 
     spdlog::info("client_svc: stream ended (cancelled={})", ctx->IsCancelled());
     return ::grpc::Status::OK;

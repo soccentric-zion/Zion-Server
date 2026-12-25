@@ -159,8 +159,9 @@ static drogon::HttpResponsePtr error_response(drogon::HttpStatusCode code,
 // ── Controller methods ────────────────────────────────────────────────────────
 
 RunsController::RunsController(RunService& svc, ConfigService& configs,
-                               ModuleService& modules)
-    : svc_(svc), configs_(configs), modules_(modules) {}
+                               ModuleService& modules,
+                               orchestration::BoardService& board)
+    : svc_(svc), configs_(configs), modules_(modules), board_(board) {}
 
 void RunsController::list(const drogon::HttpRequestPtr& req,
                            std::function<void(const drogon::HttpResponsePtr&)>&& cb) {
@@ -196,8 +197,7 @@ void RunsController::create(const drogon::HttpRequestPtr& req,
             orchestration::build_run_spec(config, mode, modules_.registry());
         const std::string name =
             in["name"].asString().empty() ? config.name : in["name"].asString();
-        const auto run =
-            svc_.start_run(Json::FastWriter{}.write(spec), mode, name, user_id);
+        const auto run = board_.start_run(spec, name, user_id);
         auto resp = drogon::HttpResponse::newHttpJsonResponse(run_to_json(run));
         resp->setStatusCode(drogon::k201Created);
         cb(resp);
@@ -205,6 +205,8 @@ void RunsController::create(const drogon::HttpRequestPtr& req,
         cb(error_response(drogon::k404NotFound, e.what()));
     } catch (const ValidationError& e) {
         cb(error_response(drogon::k422UnprocessableEntity, e.what()));
+    } catch (const ConflictError& e) {
+        cb(error_response(drogon::k409Conflict, e.what()));
     }
 }
 
@@ -408,15 +410,24 @@ void RunsController::rerun(const drogon::HttpRequestPtr& req,
                             std::string id) {
     std::string user_id = req->getAttributes()->get<std::string>("user_id");
     try {
-        auto new_run = svc_.rerun(id, user_id);
+        const auto original = svc_.get_run(id);
+        Json::Value spec;
+        std::string errs;
+        std::istringstream snapshot(original.test_config_snapshot_json);
+        if (!Json::parseFromStream(Json::CharReaderBuilder{}, snapshot, &spec, &errs) ||
+            spec["modules"].empty()) {
+            throw ValidationError("this run has no test selection to run again");
+        }
+        auto new_run = board_.start_run(spec, "Rerun of " + original.name, user_id);
         auto resp = drogon::HttpResponse::newHttpJsonResponse(run_to_json(new_run));
         resp->setStatusCode(drogon::k201Created);
         cb(resp);
     } catch (const NotFoundError& e) {
-        Json::Value err; err["error"] = e.what();
-        auto resp = drogon::HttpResponse::newHttpJsonResponse(err);
-        resp->setStatusCode(drogon::k404NotFound);
-        cb(resp);
+        cb(error_response(drogon::k404NotFound, e.what()));
+    } catch (const ValidationError& e) {
+        cb(error_response(drogon::k422UnprocessableEntity, e.what()));
+    } catch (const ConflictError& e) {
+        cb(error_response(drogon::k409Conflict, e.what()));
     }
 }
 

@@ -1,5 +1,6 @@
 #pragma once
 // rest_api/controllers/RunsController.h
+#include "orchestration/BoardService.h"
 #include "services/ConfigService.h"
 #include "services/ModuleService.h"
 #include "services/RunService.h"
@@ -9,7 +10,8 @@ namespace zion::rest {
 
 class RunsController : public drogon::HttpController<RunsController, false> {
 public:
-    RunsController(RunService& svc, ConfigService& configs, ModuleService& modules);
+    RunsController(RunService& svc, ConfigService& configs, ModuleService& modules,
+                   orchestration::BoardService& board);
 
     METHOD_LIST_BEGIN
     ADD_METHOD_TO(RunsController::list,    "/api/v1/runs",                  drogon::Get);
@@ -76,6 +78,7 @@ private:
     RunService&    svc_;
     ConfigService& configs_;
     ModuleService& modules_;
+    orchestration::BoardService& board_;
 };
 
 }  // namespace zion::rest

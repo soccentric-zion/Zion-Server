@@ -3,6 +3,8 @@
 #include "TestDb.h"
 #include "db/MigrationRunner.h"
 #include "orchestration/BoardService.h"
+#include "util/Errors.h"
+#include <vector>
 #include <gtest/gtest.h>
 
 class BoardServiceTest : public ::testing::Test {
@@ -20,11 +22,13 @@ protected:
     static bool write(const acadia::stream::ServerMessage&) { return true; }
 
     zion::TargetService targets;
+    zion::RunService runs;
+    zion::ModuleRegistry registry;
     acadia::stream::HelloReport hello;
 };
 
 TEST_F(BoardServiceTest, OnlineWhileConnected) {
-    zion::orchestration::BoardService board{targets};
+    zion::orchestration::BoardService board{targets, runs, registry};
     const auto first = board.connect(hello, write);
     auto row = targets.get_board();
     ASSERT_TRUE(row.has_value());
@@ -41,4 +45,91 @@ TEST_F(BoardServiceTest, OnlineWhileConnected) {
 
     board.disconnect(second);
     EXPECT_EQ(targets.get_board()->status, "offline");
+}
+
+namespace {
+
+Json::Value spec_for(std::initializer_list<const char*> modules,
+                     const char* mode = "single_shot") {
+    Json::Value spec;
+    spec["mode"] = mode;
+    for (const char* id : modules) {
+        Json::Value module;
+        module["module_id"] = id;
+        module["test_names"] = Json::arrayValue;
+        module["test_names"].append(std::string{id} + "_test");
+        spec["modules"].append(module);
+    }
+    return spec;
+}
+
+acadia::stream::TestResultBatch batch_for(const std::string& wire_id, int seq, bool terminal,
+                                          hal::common::TestStatus status) {
+    acadia::stream::TestResultBatch batch;
+    batch.set_run_id(wire_id);
+    batch.set_batch_seq(seq);
+    batch.set_module_id(wire_id.substr(wire_id.find('/') + 1));
+    batch.set_mode(hal::common::SINGLE_SHOT);
+    batch.set_terminal(terminal);
+    hal::common::TestResult result;
+    result.set_module_id(batch.module_id());
+    result.set_test_id("t");
+    result.mutable_output()->set_status(status);
+    batch.add_samples()->mutable_payload()->PackFrom(result);
+    return batch;
+}
+
+}  // namespace
+
+// Records what the server sends to the board.
+class BoardRunTest : public BoardServiceTest {
+protected:
+    std::string connect() {
+        board.connect(hello, [this](const acadia::stream::ServerMessage& m) {
+            sent.push_back(m);
+            return true;
+        });
+        return {};
+    }
+
+    std::vector<zion::Result> results(const std::string& run_id) {
+        zion::ResultFilter f;
+        f.run_id = run_id;
+        return runs.get_results(f);
+    }
+
+    zion::orchestration::BoardService board{targets, runs, registry};
+    std::vector<acadia::stream::ServerMessage> sent;
+};
+
+TEST_F(BoardRunTest, SendsEveryModuleAndStoresWhatComesBack) {
+    EXPECT_THROW(board.start_run(spec_for({"gpio"}), "r", ""), zion::ConflictError);
+    EXPECT_TRUE(runs.list_runs({}).empty());
+
+    connect();
+    const auto run = board.start_run(spec_for({"gpio", "cpu"}), "r", "");
+    EXPECT_EQ(run.status, "running");
+    ASSERT_EQ(sent.size(), 4u);
+    EXPECT_EQ(sent[0].configure_run().run_id(), run.id + "/gpio");
+    EXPECT_EQ(sent[0].configure_run().module_id(), "gpio");
+    EXPECT_EQ(sent[0].configure_run().mode(), hal::common::SINGLE_SHOT);
+    EXPECT_FALSE(sent[0].configure_run().module_config().value().empty());
+    EXPECT_EQ(sent[1].start_run().run_id(), run.id + "/gpio");
+    EXPECT_EQ(sent[3].start_run().run_id(), run.id + "/cpu");
+
+    const auto batch = batch_for(run.id + "/gpio", 1, false, hal::common::TEST_STATUS_PASS);
+    EXPECT_TRUE(board.on_result_batch(batch));
+    const auto saved = results(run.id);
+    ASSERT_EQ(saved.size(), 1u);
+    EXPECT_EQ(saved[0].module_id, "gpio");
+    EXPECT_EQ(saved[0].mode, "single_shot");
+    EXPECT_EQ(saved[0].payload_type_url, "type.googleapis.com/hal.common.TestResult");
+    hal::common::TestResult kept;
+    ASSERT_TRUE(kept.ParseFromArray(saved[0].payload_bytes.data(),
+                                    static_cast<int>(saved[0].payload_bytes.size())));
+    EXPECT_EQ(kept.test_id(), "t");
+
+    // A batch of a deleted run is acknowledged and dropped.
+    EXPECT_TRUE(board.on_result_batch(batch_for("_system/gpio", 1, true,
+                                                hal::common::TEST_STATUS_PASS)));
 }

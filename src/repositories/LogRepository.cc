@@ -29,7 +29,7 @@ LogEntry LogRepository::insert(const LogEntry& e) {
         "  run_id::TEXT", 
         e.source.c_str(),  e.severity.c_str(),  e.message.c_str(), 
         e.metadata_json.empty() ? "{}" : e.metadata_json.c_str(), 
-        e.run_id.empty() ? nullptr : e.run_id.c_str());
+        db::or_null(e.run_id));
     return row_to_log(rows[0]);
 }
 

@@ -114,7 +114,7 @@ int main() {
     // --- Orchestration ---
     zion::orchestration::RunManager      run_mgr{run_svc, log_svc, notif_svc};
     zion::orchestration::Scheduler       scheduler{schedule_svc, run_svc};
-    zion::orchestration::BoardService    board_svc{target_svc};
+    zion::orchestration::BoardService    board_svc{target_svc, run_svc, registry};
     zion::orchestration::OtaOrchestrator ota_orch{ota_svc};
     zion::RetentionScheduler             retention{run_svc};
 
@@ -133,7 +133,7 @@ int main() {
 
     // --- gRPC Server (in background thread) ---
     zion::grpc::HalServiceImpl    hal_service{run_svc, log_svc, mod_svc, settings};
-    zion::grpc::ClientServiceImpl client_service{run_svc, log_svc, board_svc};
+    zion::grpc::ClientServiceImpl client_service{log_svc, board_svc};
     zion::grpc::GrpcServerRunner  grpc_runner{hal_service, client_service, settings.network};
 
     std::thread grpc_thread([&] {
@@ -162,7 +162,8 @@ int main() {
                                         schedule_svc,
                                         ota_svc,
                                         notif_svc,
-                                        compare_svc);
+                                        compare_svc,
+                                        board_svc);
 
     spdlog::info("Starting Drogon HTTP server on {}", settings.network.http_listen);
     drogon::app().run();  // blocks

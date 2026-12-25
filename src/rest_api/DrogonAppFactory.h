@@ -2,6 +2,7 @@
 // rest_api/DrogonAppFactory.h — configures and returns the Drogon app.
 
 #include "config/Settings.h"
+#include "orchestration/BoardService.h"
 #include "services/AuthService.h"
 #include "services/RunService.h"
 #include "services/LogService.h"
@@ -31,6 +32,7 @@ void configure_drogon_app(const Settings&          settings,
                            ScheduleService&         schedule_svc,
                            OtaService&              ota_svc,
                            NotificationService&     notif_svc,
-                           CompareService&          cmp_svc);
+                           CompareService&          cmp_svc,
+                           orchestration::BoardService& board_svc);
 
 }  // namespace zion::rest

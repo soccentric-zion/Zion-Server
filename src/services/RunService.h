@@ -100,9 +100,6 @@ public:
 
     std::vector<Result> get_subtests(const std::string& parent_id);
 
-    // Rerun a finished run with the same config snapshot.
-    Run rerun(const std::string& run_id, const std::string& actor_user_id);
-
     // Set baseline.
     void set_baseline(const std::string& run_id, const std::string& actor_user_id);
 

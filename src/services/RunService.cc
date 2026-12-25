@@ -57,6 +57,10 @@ Result RunService::ingest_test_result(const hal::common::TestResult& tr,
     }
 
     Result r = util::proto_to_result(tr, run_id, module_version, mode);
+    // Keep the message itself too; the columns do not hold every field.
+    const std::string bytes = tr.SerializeAsString();
+    r.payload_bytes.assign(bytes.begin(), bytes.end());
+    r.payload_type_url = "type.googleapis.com/hal.common.TestResult";
     auto saved = result_repo_.insert(r);
 
     spdlog::debug("run: ingested result run_id={} module_id={} test_id={} status={}",
@@ -194,12 +198,6 @@ std::vector<CompareEntry> RunService::get_compare(const std::string& run_a,
 
 std::vector<Result> RunService::get_subtests(const std::string& parent_id) {
     return result_repo_.get_subtests(parent_id);
-}
-
-Run RunService::rerun(const std::string& run_id, const std::string& actor_user_id) {
-    auto orig = get_run(run_id);
-    return start_run(orig.test_config_snapshot_json, orig.mode,
-                     "Rerun of " + orig.name, actor_user_id);
 }
 
 void RunService::set_baseline(const std::string& run_id,

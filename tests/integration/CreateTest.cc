@@ -51,7 +51,11 @@ TEST_F(CreateTest, Run) {
     zion::ModuleService modules{registry};
     zion::ConfigService configs;
     zion::RunService svc;
-    zion::rest::RunsController api{svc, configs, modules};
+    zion::TargetService targets;
+    zion::orchestration::BoardService board{targets, svc, registry};
+    zion::rest::RunsController api{svc, configs, modules, board};
+
+    board.connect({}, [](const acadia::stream::ServerMessage&) { return true; });
 
     // As the Dashboard saves it.
     zion::TestConfig config;
@@ -90,7 +94,9 @@ TEST_F(CreateTest, RunIsRejected) {
     zion::ModuleService modules{registry};
     zion::ConfigService configs;
     zion::RunService svc;
-    zion::rest::RunsController api{svc, configs, modules};
+    zion::TargetService targets;
+    zion::orchestration::BoardService board{targets, svc, registry};
+    zion::rest::RunsController api{svc, configs, modules, board};
 
     auto status_for = [&](const std::string& config_id) {
         Json::Value body;
