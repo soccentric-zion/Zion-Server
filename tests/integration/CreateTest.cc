@@ -147,3 +147,14 @@ TEST_F(CreateTest, Board) {
 }
 
 }  // namespace
+
+TEST_F(CreateTest, SecondBoardIsRefused) {
+    zion::TargetService svc;
+    zion::rest::TargetsController api{svc};
+    Json::Value body;
+    body["name"] = "one";
+    api.register_board(request(body), into(resp));
+    ASSERT_EQ(resp->getStatusCode(), drogon::k201Created);
+    api.register_board(request(body), into(resp));
+    EXPECT_EQ(resp->getStatusCode(), drogon::k409Conflict);
+}
