@@ -37,8 +37,7 @@ Result row_to_result(const drogon::orm::Row& r) {
         res.parent_id = r["parent_id"].as<std::string>();
     res.payload_type_url = r["payload_type_url"].as<std::string>();
     if (!r["payload_bytes"].isNull()) {
-        auto bytes = r["payload_bytes"].as<std::string>();
-        res.payload_bytes.assign(bytes.begin(), bytes.end());
+        res.payload_bytes = r["payload_bytes"].as<std::vector<char>>();
     }
     return res;
 }
@@ -56,9 +55,9 @@ static const char* SELECT_COLS =
 Result ResultRepository::insert(const Result& r) {
     auto db = db::get_db_client();
 
-    std::string payload_hex;
-    if (!r.payload_bytes.empty())
-        payload_hex = std::string(r.payload_bytes.begin(), r.payload_bytes.end());
+    // Bound as binary: a protobuf payload may contain zero bytes.
+    std::optional<std::vector<char>> payload;
+    if (!r.payload_bytes.empty()) payload = r.payload_bytes;
 
     std::string parent_id_val = r.parent_id.value_or("");
 
@@ -72,7 +71,7 @@ Result ResultRepository::insert(const Result& r) {
         " ($1::UUID, $2, $3, $4,"
         "  $5::SMALLINT, $6::SMALLINT, $7, $8, $9::BIGINT, $10::BIGINT,"
         "  NULLIF($11,''), $12::JSONB, $13::JSONB, $14::JSONB, $15::JSONB,"
-        "  NULLIF($16,'')::UUID, NULLIF($17,'')::BYTEA, $18)"
+        "  NULLIF($16,'')::UUID, $17::BYTEA, $18)"
         " RETURNING " + std::string{SELECT_COLS},
         r.run_id.c_str(),
         r.module_id.c_str(),
@@ -90,7 +89,7 @@ Result ResultRepository::insert(const Result& r) {
         r.monitoring_json.empty() ? "{}" : r.monitoring_json.c_str(),
         r.event_json.empty()      ? "{}" : r.event_json.c_str(),
         parent_id_val.c_str(),
-        payload_hex.c_str(),
+        payload,
         r.payload_type_url.c_str());
 
     Result saved = row_to_result(rows[0]);
