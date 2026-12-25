@@ -167,4 +167,21 @@ bool BoardService::on_result_batch(const acadia::stream::TestResultBatch& batch)
     return true;
 }
 
+
+void BoardService::on_configure_ack(const acadia::stream::ConfigureAck& ack) {
+    if (ack.ok()) return;
+    std::lock_guard lock{mutex_};
+    const std::string run_id = run_id_of(ack.run_id());
+    std::string reason = module_id_of(ack.run_id()) + ": the board refused it: " + ack.error();
+    if (!ack.field().empty()) reason += " (field " + ack.field() + ")";
+    spdlog::warn("board: run_id={} {}", run_id, reason);
+    try {
+        if (run_id.empty()) throw NotFoundError("run " + ack.run_id());
+        runs_.get_run(run_id);
+        runs_.complete_run(run_id, "failed", reason);
+    } catch (const std::exception& e) {
+        spdlog::warn("board: refusal not recorded: {}", e.what());
+    }
+}
+
 }  // namespace zion::orchestration

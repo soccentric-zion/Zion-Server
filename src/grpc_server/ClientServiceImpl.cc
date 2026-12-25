@@ -93,11 +93,7 @@ void ClientServiceImpl::handle_log_batch(const acadia::stream::LogBatch& batch) 
         }
 
         case acadia::stream::ClientMessage::kConfigureAck: {
-            const auto& ack = msg.configure_ack();
-            if (!ack.ok()) {
-                spdlog::warn("client_svc: ConfigureAck NACK run_id={} field={} error={}",
-                             ack.run_id(), ack.field(), ack.error());
-            }
+            board_.on_configure_ack(msg.configure_ack());
             break;
         }
 

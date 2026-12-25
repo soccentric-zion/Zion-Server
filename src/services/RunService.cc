@@ -2,6 +2,7 @@
 #include "util/Errors.h"
 #include "util/ResultConvert.h"
 
+#include <json/json.h>
 #include <spdlog/spdlog.h>
 
 #include <mutex>
@@ -105,8 +106,9 @@ std::string RunService::module_badge(const RunModuleSummary& s,
 void RunService::complete_run(const std::string& run_id, const std::string& status,
                                const std::string& error) {
     if (!run_repo_.set_ended(run_id, status, error)) return;  // already over
-    audit_repo_.log("", "run." + status, "run", run_id,
-                    error.empty() ? "{}" : R"({"error":")" + error + "\"}");
+    Json::Value detail{Json::objectValue};
+    if (!error.empty()) detail["error"] = error;  // may hold quotes
+    audit_repo_.log("", "run." + status, "run", run_id, Json::FastWriter{}.write(detail));
     spdlog::info("run: {} id={}", status, run_id);
 
     if (status == "completed" || status == "failed") {

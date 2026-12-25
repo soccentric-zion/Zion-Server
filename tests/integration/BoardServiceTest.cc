@@ -154,3 +154,20 @@ TEST_F(BoardRunTest, EndsWhenEveryModuleIsDone) {
         EXPECT_FALSE(runs.get_run(failing.id).ended_at.empty());
     }
 }
+
+TEST_F(BoardRunTest, RefusalFailsTheRunWithTheReason) {
+    connect();
+    const auto run = board.start_run(spec_for({"gpio", "cpu"}), "r", "");
+    acadia::stream::ConfigureAck ack;
+    ack.set_run_id(run.id + "/cpu");
+    ack.set_ok(true);
+    board.on_configure_ack(ack);
+    EXPECT_EQ(runs.get_run(run.id).status, "running");
+
+    ack.set_ok(false);
+    ack.set_error("unknown module \"cpu\"");
+    board.on_configure_ack(ack);
+    EXPECT_EQ(runs.get_run(run.id).status, "failed");
+    EXPECT_EQ(runs.get_run(run.id).error_message,
+              "cpu: the board refused it: unknown module \"cpu\"");
+}

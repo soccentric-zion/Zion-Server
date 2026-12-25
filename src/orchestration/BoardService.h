@@ -54,6 +54,9 @@ public:
     // Stores the results of one batch. True if the batch may be acknowledged.
     bool on_result_batch(const acadia::stream::TestResultBatch& batch);
 
+    // A refused module fails its run, with the board's reason.
+    void on_configure_ack(const acadia::stream::ConfigureAck& ack);
+
 private:
     bool send_module(const std::string& run_id, const Json::Value& spec,
                      const Json::Value& module);
