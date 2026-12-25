@@ -2,10 +2,17 @@
 // Query — run SQL whose number of bind parameters is only known at run time.
 
 #include <drogon/orm/DbClient.h>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace zion::db {
+
+// Bind an empty string as SQL NULL. (A null char pointer cannot be bound.)
+inline std::optional<std::string> or_null(const std::string& s) {
+    if (s.empty()) return std::nullopt;
+    return s;
+}
 
 // Blocks like execSqlSync and throws the same exceptions. Binds params to
 // $1, $2, ... in order, however many there are.

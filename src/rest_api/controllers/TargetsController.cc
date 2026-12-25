@@ -56,7 +56,9 @@ void TargetsController::register_board(const drogon::HttpRequestPtr& req,
     }
     std::string user_id = req->getAttributes()->get<std::string>("user_id");
     auto created = svc_.register_board(b, user_id);
-    cb(drogon::HttpResponse::newHttpJsonResponse(board_to_json(created)));
+    auto resp = drogon::HttpResponse::newHttpJsonResponse(board_to_json(created));
+    resp->setStatusCode(drogon::k201Created);
+    cb(resp);
 }
 
 void TargetsController::update_board(const drogon::HttpRequestPtr& req,

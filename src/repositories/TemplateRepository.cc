@@ -1,5 +1,6 @@
 #include "repositories/TemplateRepository.h"
 #include "db/DbClient.h"
+#include "db/Query.h"
 
 #include <drogon/orm/DbClient.h>
 
@@ -28,10 +29,11 @@ Template TemplateRepository::create(const Template& t) {
         " VALUES ($1, $2, $3, $4::JSONB, $5::JSONB, $6::UUID)"
         " RETURNING id,  name,  description,  mode,  common_config::TEXT,  modules::TEXT, "
         "  created_at::TEXT,  created_by::TEXT,  is_archived", 
-        t.name.c_str(),  t.description.c_str(),  t.mode.c_str(), 
+        t.name.c_str(),  t.description.c_str(), 
+        t.mode.empty() ? "single_shot" : t.mode.c_str(), 
         t.common_config_json.empty() ? "{}" : t.common_config_json.c_str(), 
         t.modules_json.empty() ? "[]" : t.modules_json.c_str(), 
-        t.created_by.empty() ? nullptr : t.created_by.c_str());
+        db::or_null(t.created_by));
     return row_to_tpl(rows[0]);
 }
 

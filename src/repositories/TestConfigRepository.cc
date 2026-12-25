@@ -1,5 +1,6 @@
 #include "repositories/TestConfigRepository.h"
 #include "db/DbClient.h"
+#include "db/Query.h"
 
 #include <drogon/orm/DbClient.h>
 
@@ -28,10 +29,11 @@ TestConfig TestConfigRepository::create(const TestConfig& c) {
         " VALUES ($1, $2, $3, $4::JSONB, $5::JSONB, $6::UUID)"
         " RETURNING id,  name,  description,  mode,  common_config::TEXT,  modules::TEXT, "
         "  created_at::TEXT,  created_by::TEXT,  is_archived", 
-        c.name.c_str(),  c.description.c_str(),  c.mode.c_str(), 
+        c.name.c_str(),  c.description.c_str(), 
+        c.mode.empty() ? "single_shot" : c.mode.c_str(), 
         c.common_config_json.empty() ? "{}" : c.common_config_json.c_str(), 
         c.modules_json.empty() ? "[]" : c.modules_json.c_str(), 
-        c.created_by.empty() ? nullptr : c.created_by.c_str());
+        db::or_null(c.created_by));
     return row_to_config(rows[0]);
 }
 

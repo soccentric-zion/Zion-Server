@@ -168,8 +168,13 @@ void RunsController::create(const drogon::HttpRequestPtr& req,
     std::string config_id = body ? (*body)["config_id"].asString() : "";
     std::string mode      = normalize_mode(body ? (*body)["mode"].asString() : "single_shot");
     std::string user_id   = req->getAttributes()->get<std::string>("user_id");
-    auto run = svc_.start_run(config_id, mode, mode, user_id);
-    cb(drogon::HttpResponse::newHttpJsonResponse(run_to_json(run)));
+    // The snapshot column is JSON, so a bare id cannot be stored in it.
+    Json::Value snapshot{Json::objectValue};
+    if (!config_id.empty()) snapshot["config_id"] = config_id;
+    auto run = svc_.start_run(Json::FastWriter{}.write(snapshot), mode, mode, user_id);
+    auto resp = drogon::HttpResponse::newHttpJsonResponse(run_to_json(run));
+    resp->setStatusCode(drogon::k201Created);
+    cb(resp);
 }
 
 void RunsController::get(const drogon::HttpRequestPtr& /*req*/,

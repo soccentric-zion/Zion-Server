@@ -47,7 +47,7 @@ Run RunRepository::create(const Run& r) {
         r.tags_json.empty() ? "[]" : r.tags_json.c_str(), 
         r.notes.c_str(),  r.baseline_flag, 
         r.attached_files_json.empty() ? "[]" : r.attached_files_json.c_str(), 
-        r.created_by.empty() ? nullptr : r.created_by.c_str());
+        db::or_null(r.created_by));
     return row_to_run(rows[0]);
 }
 

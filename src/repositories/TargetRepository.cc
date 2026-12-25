@@ -1,5 +1,6 @@
 #include "repositories/TargetRepository.h"
 #include "db/DbClient.h"
+#include "db/Query.h"
 #include "util/Errors.h"
 
 #include <drogon/orm/DbClient.h>
@@ -46,8 +47,9 @@ Board TargetRepository::create(const Board& b) {
             " RETURNING id,  name,  hostname,  model,  os_version,  hal_version,  client_version, "
             "  tags::TEXT,  hal_module_inventory::TEXT, "
             "  first_seen::TEXT,  last_seen::TEXT,  status", 
-            b.name.c_str(),  b.hostname.c_str(),  b.model.c_str(),  b.os_version.c_str(),  b.hal_version.c_str(), 
-            b.client_version.c_str(),  b.tags_json.empty() ? "{}" : b.tags_json.c_str(), 
+            b.name.c_str(),  db::or_null(b.hostname),  db::or_null(b.model), 
+            db::or_null(b.os_version),  db::or_null(b.hal_version), 
+            db::or_null(b.client_version),  b.tags_json.empty() ? "{}" : b.tags_json.c_str(), 
             b.hal_module_inventory_json.empty() ? "[]" : b.hal_module_inventory_json.c_str(), 
             b.status.empty() ? "offline" : b.status.c_str());
         return row_to_board(rows[0]);
