@@ -71,7 +71,9 @@ file(MAKE_DIRECTORY "${GENERATED_DIR}")
 configure_file("${CMAKE_SOURCE_DIR}/cmake/version.hpp.in" "${GENERATED_DIR}/version.hpp" @ONLY
 ) # ── Migration resources ───────────────────────────────────────────────────────
 # Embed the migrations directory path so MigrationRunner can find SQL files.
-set(MIGRATIONS_DIR "${CMAKE_SOURCE_DIR}/migrations") # ── Collect source files ───────────────────────────────────────────────────────
+set(MIGRATIONS_DIR "${CMAKE_SOURCE_DIR}/migrations")
+install(DIRECTORY "${MIGRATIONS_DIR}/" DESTINATION share/zion/migrations
+    FILES_MATCHING PATTERN "*.sql") # ── Collect source files ───────────────────────────────────────────────────────
 
 # HAL's module list ships with the server, in the build tree and when installed.
 configure_file("${PROTO_SRC_DIR}/registry/modules.yaml"

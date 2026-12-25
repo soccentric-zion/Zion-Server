@@ -71,7 +71,8 @@ int main() {
     }
 
     // Run migrations.
-    zion::db::MigrationRunner migrations{ZION_MIGRATIONS_DIR};
+    zion::db::MigrationRunner migrations{
+        settings.migrations_dir.empty() ? ZION_MIGRATIONS_DIR : settings.migrations_dir};
     try {
         migrations.run();
     } catch (const std::exception& e) {

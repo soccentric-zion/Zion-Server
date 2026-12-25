@@ -108,15 +108,18 @@ void MigrationRunner::run() {
 
     // Collect and sort migration files.
     std::vector<fs::path> files;
-    if (!fs::exists(migrations_dir_)) {
-        spdlog::warn("MigrationRunner: migrations directory '{}' not found — skipping",
-                     migrations_dir_);
-        return;
+    if (!fs::is_directory(migrations_dir_)) {
+        throw std::runtime_error("MigrationRunner: no migrations directory at '" +
+                                 migrations_dir_ + "'");
     }
     for (const auto& entry : fs::directory_iterator(migrations_dir_)) {
         if (entry.is_regular_file() && entry.path().extension() == ".sql") {
             files.push_back(entry.path());
         }
+    }
+    if (files.empty()) {
+        throw std::runtime_error("MigrationRunner: no .sql files in '" +
+                                 migrations_dir_ + "'");
     }
     std::sort(files.begin(), files.end());
 

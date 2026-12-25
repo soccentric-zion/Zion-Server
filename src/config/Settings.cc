@@ -63,6 +63,14 @@ std::string default_registry_path() {
     return (dir / "share/zion/modules.yaml").string();
 }
 
+// Installed next to the binary; a build tree has none and uses the sources.
+std::string default_migrations_dir() {
+    std::error_code ec;
+    const auto installed = std::filesystem::read_symlink("/proc/self/exe", ec)
+                               .parent_path().parent_path() / "share/zion/migrations";
+    return std::filesystem::exists(installed, ec) ? installed.string() : "";
+}
+
 }  // namespace
 
 Settings load_settings() {
@@ -116,6 +124,7 @@ Settings load_settings() {
     // Misc
     s.log_level        = env_str("ZION_LOG_LEVEL",           "info");
     s.shutdown_timeout = env_u32("ZION_SHUTDOWN_TIMEOUT_SEC", 30);
+    s.migrations_dir   = env_str("ZION_MIGRATIONS_DIR",      default_migrations_dir());
     s.registry_path    = env_str("ZION_REGISTRY_PATH",       default_registry_path());
     s.cors_origins     = env_str("ZION_CORS_ORIGINS",        "http://localhost:3010");
     s.cors_origin_list = split_csv(s.cors_origins);

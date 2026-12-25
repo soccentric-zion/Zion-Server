@@ -1,9 +1,6 @@
 # Zion Server — x86_64 Ubuntu 22.04 LTS build image
 # Targets: native x86-64 server binary + unit tests
-FROM ubuntu:22.04
-
-ARG UID=1000
-ARG GID=1000
+FROM ubuntu:22.04 AS toolchain
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -81,6 +78,43 @@ RUN apt-get update && apt-get install -y postgresql-common \
     && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
     && apt-get install -y postgresql-client-16 \
     && rm -rf /var/lib/apt/lists/*
+
+# ─── Runtime image, used by deploy/compose.yaml ──────────────────────────────
+# The sources come from the named contexts server-src and hal-src.
+FROM toolchain AS build
+COPY --from=server-src CMakeLists.txt /build/Zion-Server/
+COPY --from=server-src cmake      /build/Zion-Server/cmake
+COPY --from=server-src src        /build/Zion-Server/src
+COPY --from=server-src internal   /build/Zion-Server/internal
+COPY --from=server-src test       /build/Zion-Server/test
+COPY --from=server-src migrations /build/Zion-Server/migrations
+COPY --from=hal-src protos        /build/Zion-HAL/protos
+RUN cmake -S /build/Zion-Server -B /build/out -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/opt/zion \
+    && cmake --build /build/out --target zion-server \
+    && cmake --install /build/out \
+    && test -x /opt/zion/bin/zion-server \
+    && test -s /opt/zion/share/zion/modules.yaml \
+    && ls /opt/zion/share/zion/migrations/*.sql
+
+FROM ubuntu:22.04 AS runtime
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
+    libgrpc++1 libprotobuf23 libspdlog1 libjsoncpp25 libuuid1 zlib1g libbrotli1 \
+    libpq5 libc-ares2 libssl3 libargon2-1 postgresql-common gnupg \
+    && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql-client-16 \
+    && rm -rf /var/lib/apt/lists/*
+RUN useradd --system --create-home --home-dir /var/lib/zion zion
+COPY --from=build /opt/zion /opt/zion
+USER zion
+WORKDIR /var/lib/zion
+EXPOSE 8080 50051
+CMD ["/opt/zion/bin/zion-server"]
+
+# ─── Development image (the default target) ──────────────────────────────────
+FROM toolchain
+ARG UID=1000
+ARG GID=1000
 
 # ─── Non-root user (mirrors host UID/GID for bind-mount ownership) ───────────
 RUN groupadd -g ${GID} zion \

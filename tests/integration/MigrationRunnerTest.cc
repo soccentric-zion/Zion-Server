@@ -66,3 +66,11 @@ TEST_F(MigrationRunnerTest, FailedFileLeavesNothingBehind) {
     EXPECT_THROW(runner.run(), std::runtime_error);
     EXPECT_EQ(tables(), std::set<std::string>{"schema_migrations"});
 }
+
+TEST(MigrationRunnerMissingTest, NothingToApplyIsAnError) {
+    if (!zion::test::have_test_db()) GTEST_SKIP() << "ZION_TEST_DB_HOST not set";
+    zion::test::connect_empty_db();
+    EXPECT_THROW(zion::db::MigrationRunner{"/nonexistent"}.run(), std::runtime_error);
+    EXPECT_THROW(zion::db::MigrationRunner{ZION_MIGRATIONS_DIR "/../src"}.run(),
+                 std::runtime_error);
+}
