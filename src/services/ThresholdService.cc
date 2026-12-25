@@ -1,6 +1,7 @@
 #include "services/ThresholdService.h"
 #include "util/ResultConvert.h"
 #include "db/DbClient.h"
+#include "util/Errors.h"
 
 #include <spdlog/spdlog.h>
 #include <json/json.h>
@@ -123,67 +124,89 @@ int ThresholdService::evaluate(const Result& result) {
 
 // ── CRUD ─────────────────────────────────────────────────────────────────────
 
+namespace {
+
+const std::string kColumns = "id, module_id, test_id, metric_key, op, value_json::TEXT";
+
+ThresholdRule row_to_rule(const drogon::orm::Row& r) {
+    ThresholdRule rule;
+    rule.id         = r["id"].as<std::string>();
+    rule.module_id  = r["module_id"].as<std::string>();
+    rule.test_id    = r["test_id"].as<std::string>();
+    rule.metric_key = r["metric_key"].as<std::string>();
+    rule.op         = r["op"].as<std::string>();
+    std::istringstream ss{r["value_json"].as<std::string>()};
+    std::string errs;
+    Json::parseFromStream(Json::CharReaderBuilder{}, ss, &rule.value_json, &errs);
+    return rule;
+}
+
+// Runs a write, naming a clash with the unique constraint.
+template <class Write>
+auto refusing_duplicates(Write write) {
+    try {
+        return write();
+    } catch (const drogon::orm::DrogonDbException& e) {
+        if (std::string{e.base().what()}.find("unique") != std::string::npos) {
+            throw ConflictError("there is already a rule for this metric and op");
+        }
+        throw;
+    }
+}
+
+}  // namespace
+
 ThresholdRule ThresholdService::create_rule(const std::string& module_id,
                                              const std::string& test_id,
                                              const std::string& metric_key,
                                              const std::string& op,
                                              const Json::Value& value_json) {
-    Json::FastWriter fw;
-    std::string vj = fw.write(value_json);
-    if (!vj.empty() && vj.back() == '\n') vj.pop_back();
+    const std::string vj = Json::FastWriter{}.write(value_json);
+    return refusing_duplicates([&] {
+        return row_to_rule(db::get_db_client()->execSqlSync(
+            "INSERT INTO thresholds (module_id, test_id, metric_key, op, value_json)"
+            " VALUES ($1, $2, $3, $4, $5::JSONB) RETURNING " + kColumns,
+            module_id.c_str(), test_id.c_str(), metric_key.c_str(), op.c_str(),
+            vj.c_str())[0]);
+    });
+}
 
-    auto db = db::get_db_client();
-    auto rows = db->execSqlSync(
-        "INSERT INTO thresholds (module_id, test_id, metric_key, op, value_json)"
-        " VALUES ($1, $2, $3, $4, $5::JSONB)"
-        " RETURNING id, module_id, test_id, metric_key, op, value_json::TEXT",
-        module_id.c_str(), test_id.c_str(), metric_key.c_str(),
-        op.c_str(), vj.c_str());
-
-    ThresholdRule rule;
-    rule.id         = rows[0]["id"].as<std::string>();
-    rule.module_id  = rows[0]["module_id"].as<std::string>();
-    rule.test_id    = rows[0]["test_id"].as<std::string>();
-    rule.metric_key = rows[0]["metric_key"].as<std::string>();
-    rule.op         = rows[0]["op"].as<std::string>();
-    Json::CharReaderBuilder rb;
-    std::string s = rows[0]["value_json"].as<std::string>();
-    std::istringstream ss(s);
-    std::string errs;
-    Json::parseFromStream(rb, ss, &rule.value_json, &errs);
-    return rule;
+ThresholdRule ThresholdService::get_rule(const std::string& id) {
+    const auto rows = db::get_db_client()->execSqlSync(
+        "SELECT " + kColumns + " FROM thresholds WHERE id = $1::UUID", id.c_str());
+    if (rows.empty()) throw NotFoundError("threshold " + id);
+    return row_to_rule(rows[0]);
 }
 
 std::vector<ThresholdRule> ThresholdService::list_rules(const std::string& module_id,
                                                           const std::string& test_id) {
-    auto db = db::get_db_client();
-    auto rows = db->execSqlSync(
-        "SELECT id, module_id, test_id, metric_key, op, value_json::TEXT"
-        " FROM thresholds WHERE module_id = $1 AND test_id = $2"
-        " ORDER BY metric_key, op",
+    const auto rows = db::get_db_client()->execSqlSync(
+        "SELECT " + kColumns + " FROM thresholds"
+        " WHERE ($1 = '' OR module_id = $1) AND ($2 = '' OR test_id = $2)"
+        " ORDER BY module_id, test_id, metric_key, op",
         module_id.c_str(), test_id.c_str());
 
     std::vector<ThresholdRule> out;
-    for (const auto& r : rows) {
-        ThresholdRule rule;
-        rule.id         = r["id"].as<std::string>();
-        rule.module_id  = r["module_id"].as<std::string>();
-        rule.test_id    = r["test_id"].as<std::string>();
-        rule.metric_key = r["metric_key"].as<std::string>();
-        rule.op         = r["op"].as<std::string>();
-        Json::CharReaderBuilder rb;
-        std::string s = r["value_json"].as<std::string>();
-        std::istringstream ss(s);
-        std::string errs;
-        Json::parseFromStream(rb, ss, &rule.value_json, &errs);
-        out.push_back(rule);
-    }
+    for (const auto& r : rows) out.push_back(row_to_rule(r));
     return out;
 }
 
+void ThresholdService::update_rule(const ThresholdRule& rule) {
+    const std::string vj = Json::FastWriter{}.write(rule.value_json);
+    const auto done = refusing_duplicates([&] {
+        return db::get_db_client()->execSqlSync(
+            "UPDATE thresholds SET module_id=$1, test_id=$2, metric_key=$3, op=$4,"
+            "  value_json=$5::JSONB, updated_at=NOW() WHERE id = $6::UUID",
+            rule.module_id.c_str(), rule.test_id.c_str(), rule.metric_key.c_str(),
+            rule.op.c_str(), vj.c_str(), rule.id.c_str());
+    });
+    if (done.affectedRows() == 0) throw NotFoundError("threshold " + rule.id);
+}
+
 void ThresholdService::delete_rule(const std::string& id) {
-    auto db = db::get_db_client();
-    db->execSqlSync("DELETE FROM thresholds WHERE id = $1::UUID", id.c_str());
+    const auto done = db::get_db_client()->execSqlSync(
+        "DELETE FROM thresholds WHERE id = $1::UUID", id.c_str());
+    if (done.affectedRows() == 0) throw NotFoundError("threshold " + id);
 }
 
 }  // namespace zion

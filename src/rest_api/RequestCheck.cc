@@ -37,7 +37,7 @@ std::string path_id(std::string path) {
     std::transform(path.begin(), path.end(), path.begin(),
                    [](unsigned char c) { return std::tolower(c); });  // as routing does
     static const std::regex kWithId{
-        "/api/v1/(?:(?:configs|templates|schedules|alerts|auth/tokens|logs/bookmarks)/([^/]+)"
+        "/api/v1/(?:(?:configs|templates|schedules|alerts|thresholds|auth/tokens|logs/bookmarks)/([^/]+)"
         "(?:/[^/]+)?|notifications/([^/]+)/read)/?"};
     std::smatch m;
     if (!std::regex_match(path, m, kWithId)) return "";

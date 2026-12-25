@@ -14,6 +14,7 @@
 #include "rest_api/controllers/SchedulesController.h"
 #include "rest_api/controllers/TemplatesController.h"
 #include "rest_api/controllers/AlertsController.h"
+#include "rest_api/controllers/ThresholdsController.h"
 #include "rest_api/controllers/BackupController.h"
 #include "rest_api/controllers/SettingsController.h"
 #include "services/CompareService.h"
@@ -57,6 +58,8 @@ void configure_drogon_app(const Settings&      settings,
     app.registerController(std::make_shared<SchedulesController>(schedule_svc));
     app.registerController(std::make_shared<TemplatesController>(template_svc));
     app.registerController(std::make_shared<AlertsController>());
+    static ThresholdService thresholds;  // holds no state
+    app.registerController(std::make_shared<ThresholdsController>(thresholds));
     app.registerController(std::make_shared<BackupController>(settings.db));
     app.registerController(std::make_shared<SettingsController>());
 

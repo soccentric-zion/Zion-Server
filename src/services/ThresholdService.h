@@ -47,8 +47,14 @@ public:
                                const std::string& op,
                                const Json::Value& value_json);
 
+    // All rules; an empty module_id or test_id does not filter.
     std::vector<ThresholdRule> list_rules(const std::string& module_id,
                                           const std::string& test_id);
+
+    // NotFoundError if there is no such rule. create_rule and update_rule throw
+    // ConflictError for a second rule with the same module, test, metric and op.
+    ThresholdRule get_rule(const std::string& id);
+    void update_rule(const ThresholdRule& rule);
 
     void delete_rule(const std::string& id);
 

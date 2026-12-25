@@ -45,7 +45,7 @@ TEST(RequestCheckTest, IdsAreIds) {
     EXPECT_EQ(refused("/api/v1/logs", "run_id", kId), 0);
     for (const char* path : {"/api/v1/configs/x", "/api/v1/configs/x/archive",
                              "/api/v1/templates/x/instantiate", "/api/v1/schedules/x/enable",
-                             "/api/v1/alerts/x", "/api/v1/auth/tokens/x",
+                             "/api/v1/alerts/x", "/api/v1/auth/tokens/x", "/api/v1/thresholds/x",
                              "/api/v1/logs/bookmarks/x", "/api/v1/notifications/x/read",
                              "/API/V1/Configs/x"}) {
         EXPECT_EQ(refused(path), 404) << path;
