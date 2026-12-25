@@ -21,7 +21,7 @@ public:
     ADD_METHOD_TO(RunsController::pause,   "/api/v1/runs/{id}/pause",       drogon::Post);
     ADD_METHOD_TO(RunsController::resume,  "/api/v1/runs/{id}/resume",      drogon::Post);
     ADD_METHOD_TO(RunsController::results,  "/api/v1/runs/{id}/results",      drogon::Get);
-    ADD_METHOD_TO(RunsController::events,   "/api/v1/runs/{id}/events",       drogon::Get);
+    ADD_METHOD_TO(RunsController::stream,   "/api/v1/runs/{id}/stream",       drogon::Get);
     ADD_METHOD_TO(RunsController::remove,   "/api/v1/runs/{id}",              drogon::Delete);
     ADD_METHOD_TO(RunsController::baseline, "/api/v1/runs/{id}/baseline",     drogon::Post);
     ADD_METHOD_TO(RunsController::rerun,    "/api/v1/runs/{id}/rerun",        drogon::Post);
@@ -49,8 +49,8 @@ public:
     void results(const drogon::HttpRequestPtr&,
                  std::function<void(const drogon::HttpResponsePtr&)>&&,
                  std::string id);
-    // GET /api/v1/runs/{id}/events — SSE stream of run state/result events
-    void events(const drogon::HttpRequestPtr&,
+    // GET /api/v1/runs/{id}/stream — SSE, see docs/api-contract.md
+    void stream(const drogon::HttpRequestPtr&,
                 std::function<void(const drogon::HttpResponsePtr&)>&&,
                 std::string id);
     // DELETE /api/v1/runs/{id}

@@ -20,6 +20,8 @@ namespace zion {
 
 // Subscriber callback for live result streaming to WebSocket/SSE clients.
 using ResultSubscriber = std::function<void(const Result&)>;
+// Called after a run's status changed.
+using StatusSubscriber = std::function<void(const Run&)>;
 
 class RunService {
 public:
@@ -82,14 +84,18 @@ public:
     void resume_run(const std::string& run_id, const std::string& actor_user_id);
 
     // Subscribe to live results for a run (REST/WebSocket live tail).
-    uint64_t subscribe_results(const std::string& run_id, ResultSubscriber cb);
+    uint64_t subscribe_results(const std::string& run_id, ResultSubscriber cb,
+                               StatusSubscriber on_status = {});
     void     unsubscribe_results(uint64_t sub_id);
 
     // Notify all subscribers of a new result.
     void broadcast_result(const std::string& run_id, const Result& r);
+    void broadcast_status(const std::string& run_id);
 
     // Query results.
     std::vector<Result> get_results(const ResultFilter& f);
+    // Results of a run, without subtests.
+    int64_t count_results(const std::string& run_id);
     std::optional<Result> get_result(const std::string& id);
 
     // Per-module summary for a run.
@@ -130,6 +136,7 @@ private:
 
     std::mutex                                         subs_mutex_;
     std::unordered_map<uint64_t, ResultSubscriber>     subs_;
+    std::unordered_map<uint64_t, StatusSubscriber>     status_subs_;
     std::unordered_map<std::string, std::vector<uint64_t>> run_subs_;
     std::atomic<uint64_t>                              next_sub_id_{1};
 };

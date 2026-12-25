@@ -1,6 +1,8 @@
 #include "rest_api/controllers/RunsController.h"
 #include "orchestration/RunSpec.h"
 #include "repositories/ResultRepository.h"
+#include "rest_api/Dto.h"
+#include "rest_api/RunStream.h"
 #include "util/Errors.h"
 #include "util/ModeName.h"
 #include "util/ResultConvert.h"
@@ -10,11 +12,7 @@
 #include <json/json.h>
 #include <map>
 #include <sstream>
-#include <condition_variable>
 #include <memory>
-#include <mutex>
-#include <queue>
-#include <cstring>
 
 namespace zion::rest {
 
@@ -28,83 +26,6 @@ static std::string normalize_mode(const std::string& raw) {
 
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-static Json::Value run_to_json(const Run& r) {
-    Json::Value v;
-    v["id"]               = r.id;
-    v["name"]             = r.name;
-    v["description"]      = r.description;
-    v["mode"]             = r.mode;
-    v["status"]           = r.status;
-    v["baseline_flag"]    = r.baseline_flag;
-    v["notes"]            = r.notes;
-    v["error_message"]    = r.error_message;
-    v["created_at"]       = r.created_at;
-    v["created_by"]       = r.created_by;
-    v["started_at"]       = r.started_at;
-    v["ended_at"]         = r.ended_at;
-    if (!r.tags_json.empty() && r.tags_json != "null") {
-        Json::CharReaderBuilder rb;
-        Json::Value tags;
-        std::string errs;
-        std::istringstream ss(r.tags_json);
-        if (Json::parseFromStream(rb, ss, &tags, &errs)) v["tags"] = tags;
-        else v["tags"] = Json::objectValue;
-    } else {
-        v["tags"] = Json::objectValue;
-    }
-    // The modules and tests this run executes.
-    Json::Value selection;
-    std::string errs;
-    std::istringstream snapshot(r.test_config_snapshot_json);
-    if (Json::parseFromStream(Json::CharReaderBuilder{}, snapshot, &selection, &errs)) {
-        v["selection"] = selection;
-    }
-    return v;
-}
-
-// Build the canonical REST result DTO.
-static Json::Value result_to_json(const Result& r) {
-    Json::Value o;
-    o["id"]               = r.id;
-    o["run_id"]           = r.run_id;
-    o["module_id"]        = r.module_id;
-    o["module_version"]   = r.module_version;
-    o["test_id"]          = r.test_id;
-    o["name"]             = r.test_name;
-    o["sequence"]         = static_cast<Json::Int64>(r.sequence);
-    o["timestamp"]        = r.timestamp;
-    o["duration_ns"]      = static_cast<Json::Int64>(r.duration_ns);
-    o["status"]           = util::status_to_string(r.status);
-    o["severity"]         = util::severity_to_string(r.severity);
-    o["error_message"]    = r.error_message;
-    o["mode"]             = r.mode;
-
-    // JSONB typed maps — parse from stored string or emit empty object.
-    auto parse_or_empty = [](const std::string& s) {
-        return util::parse_typed_map_json(s);
-    };
-    o["reason"]     = parse_or_empty(r.reason_json);
-    o["metrics"]    = parse_or_empty(r.metrics_json);
-    o["monitoring"] = parse_or_empty(r.monitoring_json);
-    o["event"]      = parse_or_empty(r.event_json);
-
-    // Subtests (in-memory, populated when caller uses get_subtests).
-    Json::Value subtests_arr{Json::arrayValue};
-    for (const auto& sub : r.subtests) subtests_arr.append(result_to_json(sub));
-    o["subtests"] = subtests_arr;
-
-    o["payload_type_url"] = r.payload_type_url;
-    // payload bytes as base64.
-    if (!r.payload_bytes.empty()) {
-        o["payload_b64"] = drogon::utils::base64Encode(
-            reinterpret_cast<const unsigned char*>(r.payload_bytes.data()),
-            static_cast<unsigned int>(r.payload_bytes.size()));
-    } else {
-        o["payload_b64"] = "";
-    }
-    return o;
-}
 
 // Escape a CSV field (quote if contains comma/quote/newline).
 static std::string csv_field(const std::string& s) {
@@ -312,83 +233,19 @@ void RunsController::results(const drogon::HttpRequestPtr& req,
     cb(drogon::HttpResponse::newHttpJsonResponse(resp));
 }
 
-// SSE context for live run event streaming — shared between subscribe callback
-// and the Drogon stream-response callback.
-namespace {
-struct RunSseCtx {
-    std::mutex              mtx;
-    std::condition_variable cv;
-    std::queue<std::string> msgs;    // ready-to-send SSE lines
-    bool                    done{false};
-};
-}  // namespace
 
-void RunsController::events(const drogon::HttpRequestPtr& /*req*/,
+
+void RunsController::stream(const drogon::HttpRequestPtr& /*req*/,
                              std::function<void(const drogon::HttpResponsePtr&)>&& cb,
                              std::string id) {
-    // Emit initial run-state event.
-    std::string initial;
     try {
-        auto run = svc_.get_run(id);
-        initial  = "event: state\ndata: {\"type\":\"state\",\"run_id\":\"" + id
-                 + "\",\"status\":\"" + run.status + "\"}\n\n";
-    } catch (...) {
-        initial  = "event: error\ndata: {\"type\":\"error\","
-                   "\"message\":\"run not found\"}\n\n";
+        if (!util::is_valid_uuid(id)) throw NotFoundError("run " + id);
+        svc_.get_run(id);
+    } catch (const NotFoundError& e) {
+        cb(error_response(drogon::k404NotFound, e.what()));
+        return;
     }
-
-    auto ctx = std::make_shared<RunSseCtx>();
-    {
-        std::lock_guard lk(ctx->mtx);
-        ctx->msgs.push(std::move(initial));
-    }
-    ctx->cv.notify_one();
-
-    // Subscribe to live results for this run.
-    Json::StreamWriterBuilder fwb;
-    fwb["indentation"] = "";
-    uint64_t sub_id = svc_.subscribe_results(id, [ctx, fwb](const Result& r) {
-        std::ostringstream ss;
-        std::unique_ptr<Json::StreamWriter>(fwb.newStreamWriter())->write(result_to_json(r), &ss);
-        std::string line = "event: result\ndata: " + ss.str() + "\n\n";
-        {
-            std::lock_guard lk(ctx->mtx);
-            ctx->msgs.push(std::move(line));
-        }
-        ctx->cv.notify_one();
-    });
-
-    auto resp = drogon::HttpResponse::newStreamResponse(
-        [ctx, sub_id_captured = sub_id, &svc = svc_](char* buf, std::size_t len) mutable -> std::size_t {
-            std::unique_lock lk(ctx->mtx);
-            // Wait up to 20 s for new data; send keepalive comment on timeout.
-            ctx->cv.wait_for(lk, std::chrono::seconds(20), [&]{
-                return !ctx->msgs.empty() || ctx->done;
-            });
-            if (ctx->msgs.empty()) {
-                if (ctx->done) {
-                    svc.unsubscribe_results(sub_id_captured);
-                    return 0;
-                }
-                static const char ka[] = ": keepalive\n\n";
-                static const std::size_t ka_len = sizeof(ka) - 1;
-                std::size_t n = std::min(ka_len, len);
-                std::memcpy(buf, ka, n);
-                return n;
-            }
-            std::string msg = std::move(ctx->msgs.front());
-            ctx->msgs.pop();
-            lk.unlock();
-            std::size_t n = std::min(msg.size(), len);
-            std::memcpy(buf, msg.data(), n);
-            return n;
-        },
-        /*attachmentFileName=*/"",
-        drogon::CT_CUSTOM,
-        "text/event-stream");
-    resp->addHeader("Cache-Control", "no-cache");
-    resp->addHeader("X-Zion-Run-Id", id);
-    cb(resp);
+    cb(stream_run(svc_, id));
 }
 
 void RunsController::remove(const drogon::HttpRequestPtr& req,

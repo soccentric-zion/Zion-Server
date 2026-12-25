@@ -39,6 +39,7 @@ std::vector<Run> RunService::list_runs(const RunFilter& f) {
 void RunService::mark_running(const std::string& run_id) {
     run_repo_.set_started(run_id);
     audit_repo_.log("", "run.started", "run", run_id, "{}");
+    broadcast_status(run_id);
     spdlog::info("run: started id={}", run_id);
 }
 
@@ -130,6 +131,7 @@ void RunService::complete_run(const std::string& run_id, const std::string& stat
     if (!error.empty()) detail["error"] = error;  // may hold quotes
     audit_repo_.log("", "run." + status, "run", run_id, Json::FastWriter{}.write(detail));
     spdlog::info("run: {} id={}", status, run_id);
+    broadcast_status(run_id);
 
     if (status == "completed" || status == "failed") {
         std::string kind = (status == "failed") ? "run.failed" : "run.completed";
@@ -167,19 +169,23 @@ void RunService::cancel_run(const std::string& run_id, const std::string& actor_
 
 void RunService::pause_run(const std::string& run_id, const std::string& actor_user_id) {
     run_repo_.update_status(run_id, "paused");
+    broadcast_status(run_id);
     audit_repo_.log(actor_user_id, "run.paused", "run", run_id, "{}");
 }
 
 void RunService::resume_run(const std::string& run_id, const std::string& actor_user_id) {
     run_repo_.update_status(run_id, "running");
+    broadcast_status(run_id);
     audit_repo_.log(actor_user_id, "run.resumed", "run", run_id, "{}");
 }
 
 uint64_t RunService::subscribe_results(const std::string& run_id,
-                                        ResultSubscriber cb) {
+                                        ResultSubscriber cb,
+                                        StatusSubscriber on_status) {
     std::lock_guard<std::mutex> lock{subs_mutex_};
     uint64_t id = next_sub_id_++;
     subs_[id] = std::move(cb);
+    if (on_status) status_subs_[id] = std::move(on_status);
     run_subs_[run_id].push_back(id);
     return id;
 }
@@ -187,8 +193,23 @@ uint64_t RunService::subscribe_results(const std::string& run_id,
 void RunService::unsubscribe_results(uint64_t sub_id) {
     std::lock_guard<std::mutex> lock{subs_mutex_};
     subs_.erase(sub_id);
+    status_subs_.erase(sub_id);
     for (auto& [rid, ids] : run_subs_) {
         ids.erase(std::remove(ids.begin(), ids.end(), sub_id), ids.end());
+    }
+}
+
+void RunService::broadcast_status(const std::string& run_id) {
+    std::lock_guard<std::mutex> lock{subs_mutex_};
+    auto it = run_subs_.find(run_id);
+    if (it == run_subs_.end() || it->second.empty()) return;
+    const auto run = run_repo_.find_by_id(run_id);
+    if (!run) return;
+    for (uint64_t sub_id : it->second) {
+        auto sit = status_subs_.find(sub_id);
+        if (sit != status_subs_.end()) {
+            try { sit->second(*run); } catch (...) {}
+        }
     }
 }
 
@@ -202,6 +223,10 @@ void RunService::broadcast_result(const std::string& run_id, const Result& r) {
             try { sit->second(r); } catch (...) {}
         }
     }
+}
+
+int64_t RunService::count_results(const std::string& run_id) {
+    return result_repo_.count_for_run(run_id);
 }
 
 std::vector<Result> RunService::get_results(const ResultFilter& f) {
