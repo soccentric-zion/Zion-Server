@@ -36,6 +36,10 @@ User UserRepository::create(const std::string& username,
     }
 }
 
+bool UserRepository::any() {
+    return !db::get_db_client()->execSqlSync("SELECT 1 FROM users LIMIT 1").empty();
+}
+
 std::optional<User> UserRepository::find_by_username(const std::string& username) {
     auto db = db::get_db_client();
     auto rows = db->execSqlSync(

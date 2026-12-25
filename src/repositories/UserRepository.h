@@ -27,6 +27,9 @@ public:
     // Find by id.
     std::optional<User> find_by_id(const std::string& id);
 
+    // True once any user exists.
+    bool any();
+
     // Update password hash.
     void update_password(const std::string& id, const std::string& new_hash);
 };

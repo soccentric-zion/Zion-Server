@@ -39,8 +39,9 @@ public:
                          const std::string& old_password,
                          const std::string& new_password);
 
-    // Create the initial admin user (only if no users exist yet).
-    User ensure_admin(const std::string& username, const std::string& password);
+    // On a database without users, creates "admin" with this password. Throws
+    // std::runtime_error if the password is too short.
+    void create_first_admin(const std::string& password);
 
     // List tokens for user.
     std::vector<ApiToken> list_tokens(const std::string& user_id);

@@ -37,6 +37,7 @@ struct BackpressureSettings {
 
 struct AuthSettings {
     std::string session_secret;
+    std::string admin_password;  // used once, to create the admin account
     uint32_t    argon2_mem_kib  = 65536;
     uint32_t    argon2_iter     = 3;
     uint32_t    argon2_parallel = 4;

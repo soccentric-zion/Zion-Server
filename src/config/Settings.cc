@@ -96,6 +96,7 @@ Settings load_settings() {
 
     // Auth
     s.auth.session_secret  = env_str("ZION_SESSION_SECRET", "");
+    s.auth.admin_password  = env_str("ZION_ADMIN_PASSWORD", "");
     s.auth.argon2_mem_kib  = env_u32("ZION_ARGON2_MEM_KIB", 65536);
     s.auth.argon2_iter     = env_u32("ZION_ARGON2_ITER",    3);
     s.auth.argon2_parallel = env_u32("ZION_ARGON2_PARALLEL", 4);

@@ -79,16 +79,15 @@ void AuthService::change_password(const std::string& user_id,
     audit_repo_.log(user_id, "auth.password_changed", "user", user_id, "{}");
 }
 
-User AuthService::ensure_admin(const std::string& username,
-                                const std::string& password) {
-    auto existing = user_repo_.find_by_username(username);
-    if (existing) return *existing;
-
+void AuthService::create_first_admin(const std::string& password) {
+    if (user_repo_.any()) return;
+    if (password.size() < 8) {
+        throw std::runtime_error(
+            "set ZION_ADMIN_PASSWORD (at least 8 characters) to create the admin account");
+    }
     util::Argon2Params p{cfg_.argon2_mem_kib, cfg_.argon2_iter, cfg_.argon2_parallel};
-    std::string hash = util::argon2id_hash(password, p);
-    auto user = user_repo_.create(username, hash);
-    spdlog::info("auth: created admin user '{}'", username);
-    return user;
+    user_repo_.create("admin", util::argon2id_hash(password, p));
+    spdlog::info("auth: created the user 'admin'");
 }
 
 std::vector<ApiToken> AuthService::list_tokens(const std::string& user_id) {

@@ -6,7 +6,7 @@ Migration behavior and API authentication should be checked together because a p
 
 The source organization shows the intended service boundaries, while the test preset and CI configuration provide the executable checks. Runtime claims still depend on PostgreSQL, secrets, generated protobuf code, and a compatible Client or Dashboard.
 
-Zion-Server is the central local orchestration and data-collection backend for the Zion IV&V system. It is a C++ service built with CMake and vcpkg-oriented dependencies, with Docker/dev-container support, configuration and logging internals, PostgreSQL migrations, gRPC service implementations, REST controllers, repositories, orchestration services, and module registry code. The architecture has two ingress paths: a HalService gRPC endpoint for embedded Zion-Client devices and a `/api/v1` HTTP API for the dashboard and external tooling. The source tree names services for clients, HAL, runs, schedules, logs, authentication, OTA, alerts, notifications, settings, backup, and health, while migrations cover users/targets, runs/results/logs, OTA, audit, notifications, alerts, settings, and result fields. Configuration uses environment variables and/or `etc/zion/server.toml`, with listen addresses, PostgreSQL settings, session secret, registry path, OTA storage, and log level. Docker Compose is the recommended development path; native CMake presets cover debug, release, test, and ASan builds. The repository also contains CI workflows and scripts for protobuf generation, development startup, and database seeding. Existing status notes distinguish an initial skeleton from later database, ingestion, gRPC, and orchestration steps, so this README does not infer production readiness from header breadth. The table records implementation surfaces and named commands while keeping live database, authentication, device streaming, REST, OTA, and SSE checks manual.
+Zion-Server is the central local orchestration and data-collection backend for the Zion IV&V system. It is a C++ service built with CMake and vcpkg-oriented dependencies, with Docker/dev-container support, configuration and logging internals, PostgreSQL migrations, gRPC service implementations, REST controllers, repositories, orchestration services, and module registry code. The architecture has two ingress paths: a HalService gRPC endpoint for embedded Zion-Client devices and a `/api/v1` HTTP API for the dashboard and external tooling. The source tree names services for clients, HAL, runs, schedules, logs, authentication, OTA, alerts, notifications, settings, backup, and health, while migrations cover users/targets, runs/results/logs, OTA, audit, notifications, alerts, settings, and result fields. Configuration uses environment variables and/or `etc/zion/server.toml`, with listen addresses, PostgreSQL settings, session secret, registry path, OTA storage, and log level. Docker Compose is the recommended development path; native CMake presets cover debug, release, test, and ASan builds. The repository also contains CI workflows and scripts for protobuf generation, and development startup. Existing status notes distinguish an initial skeleton from later database, ingestion, gRPC, and orchestration steps, so this README does not infer production readiness from header breadth. The table records implementation surfaces and named commands while keeping live database, authentication, device streaming, REST, OTA, and SSE checks manual.
 
 ## Feature Status
 
@@ -24,7 +24,7 @@ Zion-Server is the central local orchestration and data-collection backend for t
 | 10 | OTA storage and orchestration | Partial | Coverage unknown | [ ] Manual verification required |
 | 11 | SSE live log tails and notifications | Partial | Coverage unknown | [ ] Manual verification required |
 | 12 | Module registry and target heartbeat | Implemented | Integration status unknown | [ ] Manual verification required |
-| 13 | CI, Docker, seed, and protobuf scripts | Implemented | CI not executed in this scan | [ ] Manual verification required |
+| 13 | CI, Docker, and protobuf scripts | Implemented | CI not executed in this scan | [ ] Manual verification required |
 
 ## Tests and Commands
 
@@ -97,6 +97,7 @@ cmake --build build/asan
 | `ZION_DB_USER` | `zion` | DB username |
 | `ZION_DB_PASSWORD` | *(required)* | DB password |
 | `ZION_SESSION_SECRET` | *(required, ≥32 chars)* | Session signing key |
+| `ZION_ADMIN_PASSWORD` | *(required on first start, ≥8 chars)* | Password of the `admin` account, created when the database has no users |
 | `ZION_REGISTRY_PATH` | the `share/zion/modules.yaml` shipped with the server | Module list; the server does not start without it |
 | `ZION_OTA_STORAGE_PATH` | `/var/zion/ota` | OTA artifact directory |
 | `ZION_LOG_LEVEL` | `info` | Log level (trace/debug/info/warn/error) | --- ## Module Registry Modules are declared in a YAML file (path set by `ZION_REGISTRY_PATH`): ```yaml

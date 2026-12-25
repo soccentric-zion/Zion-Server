@@ -111,6 +111,13 @@ int main() {
     zion::AnomalyService       anomaly_svc;
     zion::CompareService       compare_svc;
 
+    try {
+        auth_svc.create_first_admin(settings.auth.admin_password);
+    } catch (const std::exception& e) {
+        spdlog::critical("{}", e.what());
+        return 1;
+    }
+
     // --- Orchestration ---
     zion::orchestration::RunManager      run_mgr{run_svc, log_svc, notif_svc};
     zion::orchestration::Scheduler       scheduler{schedule_svc, run_svc};
