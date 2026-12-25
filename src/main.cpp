@@ -116,8 +116,9 @@ int main() {
 
     // --- Orchestration ---
     zion::orchestration::RunManager      run_mgr{run_svc, log_svc, notif_svc};
-    zion::orchestration::Scheduler       scheduler{schedule_svc, run_svc};
     zion::orchestration::BoardService    board_svc{target_svc, run_svc, registry};
+    zion::orchestration::Scheduler       scheduler{schedule_svc, template_svc, run_svc,
+                                                   board_svc};
     zion::RetentionScheduler             retention{run_svc};
 
     // Reconcile any runs that were left in 'running'/'queued' state from a previous crash.

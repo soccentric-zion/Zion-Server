@@ -88,8 +88,15 @@ void SchedulesController::update(const drogon::HttpRequestPtr& req,
         if ((*body).isMember("run_at"))          s.run_at          = (*body)["run_at"].asString();
         if ((*body).isMember("enabled"))         s.enabled         = (*body)["enabled"].asBool();
     }
-    auto updated = svc_.update(s, user_id);
-    cb(drogon::HttpResponse::newHttpJsonResponse(schedule_to_json(updated)));
+    try {
+        auto updated = svc_.update(s, user_id);
+        cb(drogon::HttpResponse::newHttpJsonResponse(schedule_to_json(updated)));
+    } catch (const ValidationError& e) {
+        Json::Value err; err["error"] = e.what();
+        auto resp = drogon::HttpResponse::newHttpJsonResponse(err);
+        resp->setStatusCode(drogon::k422UnprocessableEntity);
+        cb(resp);
+    }
 }
 
 void SchedulesController::remove(const drogon::HttpRequestPtr& req,

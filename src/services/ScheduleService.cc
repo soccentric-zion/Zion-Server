@@ -1,4 +1,5 @@
 #include "services/ScheduleService.h"
+#include "util/Cron.h"
 #include "util/Errors.h"
 #include "util/Time.h"
 #include "util/Uuid.h"
@@ -37,13 +38,28 @@ std::vector<Schedule> ScheduleService::list_enabled() {
 }
 
 Schedule ScheduleService::update(const Schedule& s, const std::string& actor_user_id) {
-    repo_.update(s);
+    Schedule copy = s;
+    const Schedule before = get(s.id);
+    if (copy.cron_expression.empty() == copy.run_at.empty()) {
+        throw ValidationError("give either cron_expression or run_at");
+    }
+    if (copy.cron_expression != before.cron_expression) {
+        copy.next_run_at = copy.cron_expression.empty() ? "" : compute_next_run(copy.cron_expression);
+    }
+    if (copy.run_at != before.run_at) copy.next_run_at = copy.run_at;
+    repo_.update(copy);
     audit_repo_.log(actor_user_id, "schedule.updated", "schedule", s.id, "{}");
     return get(s.id);
 }
 
 void ScheduleService::set_enabled(const std::string& id, bool enabled,
                                    const std::string& actor_user_id) {
+    // Times missed while it was off are not made up.
+    if (Schedule s = get(id); enabled && !s.enabled && !s.cron_expression.empty()) {
+        s.next_run_at = compute_next_run(s.cron_expression);
+        s.enabled = true;
+        repo_.update(s);
+    }
     repo_.set_enabled(id, enabled);
     audit_repo_.log(actor_user_id,
                     enabled ? "schedule.enabled" : "schedule.disabled",
@@ -59,19 +75,17 @@ std::vector<Schedule> ScheduleService::get_due_schedules() {
     return repo_.list_due(util::utc_now_iso8601());
 }
 
-void ScheduleService::record_fired(const std::string& id,
-                                    const std::string& next_run_at) {
-    repo_.record_run(id, next_run_at);
+void ScheduleService::record_fired(const Schedule& s) {
+    repo_.record_run(s.id, s.cron_expression.empty() ? ""
+                                                     : compute_next_run(s.cron_expression));
 }
 
-// Minimal cron next-run computation: advances by 1 minute for simple intervals.
-// A full cron parser would be a separate library (e.g. croncpp).
-// Decision: We use a 1-minute minimum resolution; advanced expressions use
-// a best-effort computation.  Document in README.
-std::string ScheduleService::compute_next_run(const std::string& /*cron_expr*/) {
-    using namespace std::chrono;
-    auto next = system_clock::now() + minutes{1};
-    return util::to_iso8601(next);
+std::string ScheduleService::compute_next_run(const std::string& cron_expr) {
+    const auto next = util::cron_next(cron_expr, std::time(nullptr));
+    if (!next) {
+        throw ValidationError("'" + cron_expr + "' is not a cron expression with a next time");
+    }
+    return util::to_iso8601(std::chrono::system_clock::from_time_t(*next));
 }
 
 }  // namespace zion

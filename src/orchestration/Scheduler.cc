@@ -1,12 +1,16 @@
 #include "orchestration/Scheduler.h"
-#include "util/Time.h"
+
+#include "orchestration/RunSpec.h"
+
 #include <spdlog/spdlog.h>
+
 #include <chrono>
 
 namespace zion::orchestration {
 
-Scheduler::Scheduler(ScheduleService& schedule_svc, RunService& run_svc)
-    : schedule_svc_(schedule_svc), run_svc_(run_svc) {}
+Scheduler::Scheduler(ScheduleService& schedules, TemplateService& templates,
+                     RunService& runs, BoardService& board)
+    : schedules_(schedules), templates_(templates), runs_(runs), board_(board) {}
 
 Scheduler::~Scheduler() { stop(); }
 
@@ -17,31 +21,56 @@ void Scheduler::start() {
 }
 
 void Scheduler::stop() {
-    running_ = false;
+    {
+        std::lock_guard lock{mutex_};
+        running_ = false;
+    }
+    wake_.notify_all();
     if (thread_.joinable()) thread_.join();
 }
 
 void Scheduler::loop() {
+    std::unique_lock lock{mutex_};
     while (running_) {
+        lock.unlock();
         try {
-            auto due = schedule_svc_.get_due_schedules();
-            for (const auto& s : due) {
-                spdlog::info("Scheduler: firing schedule id={} template_id={}",
-                             s.id, s.template_id);
-                // Start a new run using the template_id as config snapshot.
-                // A full implementation would look up the template and expand
-                // the config JSON; for now we pass the template_id as a ref.
-                auto run = run_svc_.start_run(s.template_id, "single_shot",
-                                               "scheduled:" + s.id, "scheduler");
-                (void)run;
-                // Advance next_run_at by 1 minute (placeholder cron computation).
-                std::string next = util::utc_now_iso8601();
-                schedule_svc_.record_fired(s.id, next);
-            }
+            run_due();
         } catch (const std::exception& e) {
-            spdlog::error("Scheduler loop error: {}", e.what());
+            spdlog::error("Scheduler: {}", e.what());
         }
-        std::this_thread::sleep_for(std::chrono::seconds{30});
+        lock.lock();
+        wake_.wait_for(lock, std::chrono::seconds{5}, [this] { return !running_; });
+    }
+}
+
+void Scheduler::run_due() {
+    for (const auto& schedule : schedules_.get_due_schedules()) {
+        // Moved on first: whatever happens next, it does not fire again for
+        // this time.
+        schedules_.record_fired(schedule);
+        try {
+            fire(schedule);
+        } catch (const std::exception& e) {
+            spdlog::error("Scheduler: schedule id={}: {}", schedule.id, e.what());
+        }
+    }
+}
+
+void Scheduler::fire(const Schedule& schedule) {
+    const Template source = templates_.get(schedule.template_id);
+    const std::string mode = source.mode.empty() ? "single_shot" : source.mode;
+    const std::string name = "Scheduled: " + source.name;
+    spdlog::info("Scheduler: schedule id={} is due", schedule.id);
+    try {
+        TestConfig config;
+        config.common_config_json =
+            source.common_config_json.empty() ? "{}" : source.common_config_json;
+        config.modules_json = source.modules_json.empty() ? "[]" : source.modules_json;
+        board_.start_run(build_run_spec(config, mode, board_.registry()), name,
+                         schedule.created_by);
+    } catch (const std::exception& e) {
+        const Run run = runs_.start_run("{}", mode, name, schedule.created_by);
+        runs_.complete_run(run.id, "failed", e.what());
     }
 }
 

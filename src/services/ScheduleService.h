@@ -21,15 +21,16 @@ public:
     // Returns schedules that are due to fire (next_run_at <= now).
     std::vector<Schedule> get_due_schedules();
 
-    // Record that a schedule was triggered; advance next_run_at.
-    void record_fired(const std::string& id, const std::string& next_run_at);
+    // Records that a schedule was triggered and sets its next time; a one-time
+    // schedule has none.
+    void record_fired(const Schedule& s);
 
 private:
     ScheduleRepository repo_;
     AuditRepository    audit_repo_;
     TemplateRepository templates_;
 
-    // Compute the next run timestamp for a cron expression.
+    // The next time of a cron expression. Throws ValidationError.
     static std::string compute_next_run(const std::string& cron_expr);
 };
 

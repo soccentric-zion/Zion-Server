@@ -80,3 +80,9 @@ arrive twice, so keep one per `id`. The stream stays open (comment lines every
 ## Server version
 
 `GET /health` → `{"status": "ok", "version": "0.1.0"}`, without login.
+
+## Schedules
+
+`POST /schedules` takes `template_id` and either `run_at` (one time, ISO 8601)
+or `cron_expression` (five fields, UTC). A bad request answers 422. A due
+schedule runs its template once; if no board is connected a failed run says so.

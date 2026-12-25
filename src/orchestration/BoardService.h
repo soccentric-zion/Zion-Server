@@ -46,6 +46,8 @@ public:
 
     void heartbeat(uint64_t session);
 
+    const ModuleRegistry& registry() const { return registry_; }
+
     // Saves a run of spec (see RunSpec.h) and sends it to the board.
     // Throws ConflictError if no board is connected.
     Run start_run(const Json::Value& spec, const std::string& name,
