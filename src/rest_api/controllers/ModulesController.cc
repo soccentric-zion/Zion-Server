@@ -97,7 +97,16 @@ void ModulesController::distribution(
         std::string tok;
         while (std::getline(ss, tok, ',')) if (!tok.empty()) run_ids.push_back(tok);
     }
-    auto vals = run_svc_.get_distribution(id, test_id, field, run_ids);
+    std::vector<double> vals;
+    try {
+        vals = run_svc_.get_distribution(id, test_id, field, run_ids);
+    } catch (const ValidationError& e) {
+        Json::Value err; err["error"] = e.what();
+        auto resp = drogon::HttpResponse::newHttpJsonResponse(err);
+        resp->setStatusCode(drogon::k400BadRequest);
+        cb(resp);
+        return;
+    }
     Json::Value arr{Json::arrayValue};
     for (double v : vals) arr.append(v);
     Json::Value resp;

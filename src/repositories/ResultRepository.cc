@@ -1,3 +1,5 @@
+#include "util/Uuid.h"
+#include "util/Errors.h"
 #include "repositories/ResultRepository.h"
 #include "db/DbClient.h"
 #include "db/Query.h"
@@ -313,26 +315,25 @@ std::vector<double> ResultRepository::find_distribution(
     if (run_ids.empty()) return {};
     auto db = db::get_db_client();
 
-    // Build IN clause for run_ids.
-    std::ostringstream in_clause;
-    for (std::size_t i = 0; i < run_ids.size(); ++i) {
-        if (i) in_clause << ",";
-        in_clause << "'" << run_ids[i] << "'";
+    // Bound as one array parameter, never written into the statement.
+    std::string ids;
+    for (const auto& id : run_ids) {
+        if (!util::is_valid_uuid(id)) throw ValidationError("run_ids must be run ids");
+        ids += (ids.empty() ? "{" : ",") + id;
     }
+    ids += "}";
 
-    std::string sql =
+    auto rows = db->execSqlSync(
         "SELECT (metrics -> $3 ->> 'value')::DOUBLE PRECISION AS val"
         " FROM results"
         " WHERE module_id = $1"
         "   AND test_id   = $2"
         "   AND parent_id IS NULL"
-        "   AND run_id IN (" + in_clause.str() + ")"
+        "   AND run_id = ANY($4::UUID[])"
         "   AND metrics ? $3"
         "   AND metrics -> $3 ->> 'type' IN ('double','int')"
-        " ORDER BY timestamp ASC";
-
-    auto rows = db->execSqlSync(sql,
-        module_id.c_str(), test_id.c_str(), field.c_str());
+        " ORDER BY timestamp ASC",
+        module_id.c_str(), test_id.c_str(), field.c_str(), ids.c_str());
 
     std::vector<double> out;
     out.reserve(rows.size());
